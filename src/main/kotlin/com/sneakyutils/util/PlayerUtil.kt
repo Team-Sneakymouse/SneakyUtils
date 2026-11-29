@@ -64,8 +64,21 @@ object PlayerUtil {
             org.bukkit.GameMode.SPECTATOR -> false
         }
         if (!eligibleMode) return false
-        if (!PlaceholderUtil.isAvailable()) return true
-        return !cached(PlayerCheckCache.Check.VANISH, player) {
+        return !cmiVanished(player)
+    }
+
+    /**
+     * Whether player is vanished: CMI's resolved vanish symbol (cached like [canTarget]) or a true `vanished` metadata
+     * flag (the convention vanish plugins share). Server thread. To decide what one viewer may see, prefer
+     * [Vanish.canSee], which respects staff who can see vanished players.
+     */
+    @JvmStatic
+    fun isVanished(player: Player): Boolean =
+        player.getMetadata("vanished").any { it.asBoolean() } || cmiVanished(player)
+
+    private fun cmiVanished(player: Player): Boolean {
+        if (!PlaceholderUtil.isAvailable()) return false
+        return cached(PlayerCheckCache.Check.VANISH, player) {
             val symbol = PlaceholderUtil.setPlaceholders(player, VANISH_PLACEHOLDER)
             !(symbol == null || symbol.isEmpty() || symbol == VANISH_PLACEHOLDER)
         }

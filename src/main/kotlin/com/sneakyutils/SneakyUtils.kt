@@ -11,6 +11,7 @@ import com.sneakyutils.util.AlteredBlockListener
 import com.sneakyutils.util.AlteredBlockManager
 import com.sneakyutils.util.PlayerCheckCache
 import com.sneakyutils.util.PlayerConcealment
+import com.sneakyutils.util.VanishRiders
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents
 import org.bukkit.plugin.java.JavaPlugin
 
@@ -80,6 +81,8 @@ open class SneakyUtils : JavaPlugin() {
         }
     }
 
+    private var vanishRiders: VanishRiders? = null
+
     /** Set by the first enable. Paper closes a plugin's jar when it is disabled, so this instance can't run again. */
     private var enabledOnce = false
 
@@ -101,6 +104,7 @@ open class SneakyUtils : JavaPlugin() {
         // Chunks loaded before this plugin enabled (spawn chunks) fired no ChunkLoadEvent for it.
         alteredBlockManager?.restoreLoadedChunks()
         playerConcealment = PlayerConcealment(this).also { it.start() }
+        vanishRiders = VanishRiders(this).also { it.start() }
         saveDefaultConfig()
         PlayerCheckCache.active = PlayerCheckCache(this).also {
             it.configure(config)
@@ -124,6 +128,8 @@ open class SneakyUtils : JavaPlugin() {
         PlayerCheckCache.active = null
         playerConcealment?.shutdown()
         playerConcealment = null
+        vanishRiders?.shutdown()
+        vanishRiders = null
         alteredBlockManager?.restoreAll()
         alteredBlockManager = null
         logger.info("SneakyUtils disabled.")

@@ -31,6 +31,7 @@ This is a live Paper plugin (not a compile-only library). Install the JAR on the
 - `com.sneakyutils.targets` (`VirtualTargets`) — the one call a weapon makes to hit things that are not entities (SneakyHorde's packet-only figures): `damageLine`, `damageFirst`, `damageSphere`, `damageExplosion`, `firstAlong`; plugins that own such targets register a `VirtualTargetProvider`, and `VirtualTargetDamageEvent` lets a weapon change or cancel any hit on one. Usage: [docs/virtual-targets.md](docs/virtual-targets.md)
 - `com.sneakyutils.signals` — shared gameplay events (`ArrestEvent`, `ChainedEvent`, `DutyChangedEvent`, `ActivityEvent`) with `fire(...)` helpers that skip building the event when nobody listens
 - `ChronicleEvent` (`com.sneakyutils.signals`) — the one call a plugin makes to report a moment for the admins' record of what happened (an orb moved, a level-up, a line of speech): `ChronicleEvent.of("plugin.what_happened").actor(player).thing("orb", 3).fire()`, from any thread, a no-op without the recorder plugin (SneakyChronicle). When to report and the parts of a report: [docs/chronicle.md](docs/chronicle.md)
+- `TrackedThings` (`com.sneakyutils.tracking`, `SneakyUtils.getTrackedThings()`) — what the Dashboard's map follows besides players (vehicles, unique items, NPCs): the owning plugin registers a source describing its things as they are now (`TrackedThing.builder(category, kind, id)…build()`) and calls `changed()` when one changes state; SneakyDashboardLink reads them all. [docs/tracking.md](docs/tracking.md)
 
 ## Consumer usage
 

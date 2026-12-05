@@ -3,6 +3,7 @@ package com.sneakyutils
 import com.sneakyutils.integration.Probe
 import com.sneakyutils.targets.VirtualTargets
 import com.sneakyutils.targets.VirtualTargetsListener
+import com.sneakyutils.tracking.TrackedThings
 import com.sneakyutils.triggers.Triggers
 import com.sneakyutils.triggers.service.TriggersCommand
 import com.sneakyutils.triggers.service.TriggerService
@@ -54,6 +55,17 @@ open class SneakyUtils : JavaPlugin() {
         @JvmStatic
         fun triggersOrNull(): Triggers? = triggers
 
+        private var trackedThings: TrackedThings? = null
+
+        /** What the Dashboard's map follows ([TrackedThings], `docs/tracking.md`). Throws while SneakyUtils isn't enabled. */
+        @JvmStatic
+        fun getTrackedThings(): TrackedThings =
+            trackedThings ?: error("SneakyUtils is not enabled; TrackedThings is unavailable")
+
+        /** What the Dashboard's map follows, or null while SneakyUtils isn't enabled. */
+        @JvmStatic
+        fun trackedThingsOrNull(): TrackedThings? = trackedThings
+
         fun log(message: String) {
             instance.logger.info(message)
         }
@@ -95,6 +107,7 @@ open class SneakyUtils : JavaPlugin() {
             it.start()
         }
         triggers = TriggerService(this, probe).also { it.start() }
+        trackedThings = TrackedThings(this).also { it.start() }
         server.pluginManager.registerEvents(VirtualTargetsListener(), this)
         probe.hook()
         logger.info("SneakyUtils enabled.")
@@ -102,6 +115,8 @@ open class SneakyUtils : JavaPlugin() {
 
     override fun onDisable() {
         probe.unhook()
+        trackedThings?.shutdown()
+        trackedThings = null
         triggers?.shutdown()
         triggers = null
         VirtualTargets.clear()

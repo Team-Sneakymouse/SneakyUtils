@@ -37,7 +37,7 @@ once instead of within a second. A thing that only moves needs no call.
 | `kind`, `id` | The same kind and id as the thing's chronicle events (`ChronicleEvent.thing(kind, id)`), so the Dashboard can link to its history: `orb` `3`, `vehicle` `<uuid>`, `item` `<magic item id>`, `npc` `<citizens id>`. Stable for as long as the thing exists. `kind:id` must be unique across plugins; the first registered source wins a clash. |
 | `type` | What sort of thing it is, for the icon: a vehicle type id, a magic item id. |
 | `label` | The name the map shows, plain text. Defaults to the id. |
-| `state` | One lower-case word. Use the common ones where they fit: `parked`, `driven`, `towed`, `moving`, `held`, `worn`, `ground`, `placed`, `spawned`, `despawned`, `gone`. |
+| `state` | One lower-case word; `present` when not set. Use the common ones where they fit: `parked`, `driven`, `towed`, `autopilot`, `moving`, `held`, `worn`, `ground`, `placed`, `seated`, `spawned`, `despawned`, `gone`. |
 | `holder` | Account of the player it is with (held, worn, driven). The map draws it on that player's marker, so it moves with them. |
 | `attachedTo` | The tracked thing it moves with (a towed vehicle with its tow truck). |
 | `place` | Where it is now, or last known. Set it even with a holder: it is the fallback while that player isn't on the map. Null when it has no position (in a garage, gone). |
@@ -49,5 +49,8 @@ The builder checks the format (lower-case words for category, kind and state; id
 characters) and throws `IllegalArgumentException` on a mistake. Text that the Dashboard can't show in full (a label
 past 32 characters) is shortened by the reader, not refused.
 
-Include things that have no position too (a stored vehicle, an orb that is gone) when the admins would want to see
-that they exist; leave out what they wouldn't (toys).
+Include a thing without a position when the admins would want to see that it exists (a unique orb that is gone, so
+the map can say so); leave out what they wouldn't (toys, vehicles put away in a garage).
+
+`place(null)` is ambiguous between the `TrackedPlace` and `Location` overloads; leave the call out instead (no
+position is the default).

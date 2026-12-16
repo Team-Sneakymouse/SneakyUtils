@@ -1,6 +1,9 @@
 package com.sneakyutils
 
 import com.sneakyutils.integration.Probe
+import com.sneakyutils.secrets.SecretService
+import com.sneakyutils.secrets.Secrets
+import com.sneakyutils.secrets.SecretsCommand
 import com.sneakyutils.targets.VirtualTargets
 import com.sneakyutils.targets.VirtualTargetsListener
 import com.sneakyutils.tracking.TrackedThings
@@ -55,6 +58,17 @@ open class SneakyUtils : JavaPlugin() {
         @JvmStatic
         fun triggersOrNull(): Triggers? = triggers
 
+        private var secretService: SecretService? = null
+
+        /** Secrets from Infisical with environment fallback ([Secrets], `docs/secrets.md`). Throws while SneakyUtils isn't enabled. */
+        @JvmStatic
+        fun getSecrets(): Secrets =
+            secretService?.secrets ?: error("SneakyUtils is not enabled; Secrets is unavailable")
+
+        /** Secrets, or null while SneakyUtils isn't enabled. */
+        @JvmStatic
+        fun secretsOrNull(): Secrets? = secretService?.secrets
+
         private var trackedThings: TrackedThings? = null
 
         /** What the Dashboard's map follows ([TrackedThings], `docs/tracking.md`). Throws while SneakyUtils isn't enabled. */
@@ -77,6 +91,7 @@ open class SneakyUtils : JavaPlugin() {
         // running service on each use and answers "not running" while SneakyUtils is off.
         lifecycleManager.registerEventHandler(LifecycleEvents.COMMANDS) { event ->
             event.registrar().register(TriggersCommand { triggers }.create(), "Trigger service stats and profiling")
+            event.registrar().register(SecretsCommand { secretService }.create(), "Infisical secrets status and refresh")
         }
     }
 
@@ -108,6 +123,7 @@ open class SneakyUtils : JavaPlugin() {
         }
         triggers = TriggerService(this, probe).also { it.start() }
         trackedThings = TrackedThings(this).also { it.start() }
+        secretService = SecretService(this).also { it.start() }
         server.pluginManager.registerEvents(VirtualTargetsListener(), this)
         probe.hook()
         logger.info("SneakyUtils enabled.")
@@ -115,6 +131,8 @@ open class SneakyUtils : JavaPlugin() {
 
     override fun onDisable() {
         probe.unhook()
+        secretService?.shutdown()
+        secretService = null
         trackedThings?.shutdown()
         trackedThings = null
         triggers?.shutdown()

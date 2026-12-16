@@ -50,7 +50,7 @@ internal class SecretsCore(
     private var failureLogged = false
 
     fun get(name: String): Optional<String> {
-        values[name]?.let { return Optional.of(it) }
+        values[name]?.takeIf { it.isNotEmpty() }?.let { return Optional.of(it) }
         return Optional.ofNullable(env(name)?.takeIf { it.isNotEmpty() })
     }
 

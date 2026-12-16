@@ -58,7 +58,8 @@ internal class SecretService(private val plugin: SneakyUtils, private val core: 
         }
     }
 
+    /** Takes no new loads. One in flight is not interrupted (that would log a false failure); its HTTP timeouts bound it. */
     fun shutdown() {
-        executor.shutdownNow()
+        executor.shutdown()
     }
 }

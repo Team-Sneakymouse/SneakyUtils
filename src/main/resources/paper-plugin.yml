@@ -25,3 +25,6 @@ permissions:
   sneakyutils.command.secrets:
     description: Show Infisical secret names and reload them (/secrets, /secrets refresh).
     default: op
+  sneakyutils.danger.bypass:
+    description: Do what otherwise needs Danger Mode (shoot guns, throw dynamite) without being in it. Not given to operators.
+    default: false

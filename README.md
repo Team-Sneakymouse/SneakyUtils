@@ -287,6 +287,19 @@ Live Paper checks still needed: actual neighbor physics, tile-state restoration,
 and crash/restart chunk-record recovery (the record saved with the chunk, restored on load);
 unit tests are not in-game verification.
 
+## Danger Mode gate
+
+`com.sneakyutils.danger.Danger` is the one check for things only a character in Danger Mode may do (shooting guns,
+throwing dynamite; Rob, 2026-12-17). Put a dangerous action behind it with one line where the action starts:
+
+```kotlin
+if (!Danger.allow(player, "shoot guns")) return   // refused: the player gets a "Danger Mode only" popup
+```
+
+`Danger.isOn(player)` reads the switch of the character being played, `Danger.BYPASS`
+(`sneakyutils.danger.bypass`, `default: false`) lets a player through without it. SneakyHoldover owns the switch and
+registers itself with `Danger.source(...)`; while no plugin has, nothing is gated. Details: [docs/danger.md](docs/danger.md).
+
 ## Placeholder expansion
 
 `com.sneakyutils.util.PlaceholderUtil` wraps PlaceholderAPI for consumers that already

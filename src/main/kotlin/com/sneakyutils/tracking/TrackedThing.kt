@@ -37,6 +37,8 @@ import java.util.UUID
  * @property since When it entered [state], in epoch milliseconds, or null when unknown.
  * @property skin The hash at the end of a skin's `textures.minecraft.net/texture/<hash>` URL, for something that looks
  * like a player (an NPC): the map draws that face instead of the category icon. Null for anything else.
+ * @property character The SneakyCharacterManager character it is (a character left behind as an NPC), or null; the
+ * Dashboard links it to that character's page.
  */
 data class TrackedThing(
     val category: String,
@@ -52,12 +54,19 @@ data class TrackedThing(
     val riders: List<UUID>,
     val since: Long?,
     val skin: String?,
+    val character: UUID?,
 ) {
     /** Without a skin: the constructor before [skin] existed, kept so plugins built against it still run. */
     constructor(
         category: String, kind: String, id: String, type: String?, label: String, state: String, holder: UUID?,
         attachedTo: String?, place: TrackedPlace?, owner: UUID?, riders: List<UUID>, since: Long?,
-    ) : this(category, kind, id, type, label, state, holder, attachedTo, place, owner, riders, since, null)
+    ) : this(category, kind, id, type, label, state, holder, attachedTo, place, owner, riders, since, null, null)
+
+    /** Without a character: the constructor before [character] existed, kept so plugins built against it still run. */
+    constructor(
+        category: String, kind: String, id: String, type: String?, label: String, state: String, holder: UUID?,
+        attachedTo: String?, place: TrackedPlace?, owner: UUID?, riders: List<UUID>, since: Long?, skin: String?,
+    ) : this(category, kind, id, type, label, state, holder, attachedTo, place, owner, riders, since, skin, null)
 
     init {
         require(WORD.matches(category)) { "category must be lower case [a-z0-9_], 1 to 32 characters: $category" }
@@ -90,6 +99,7 @@ data class TrackedThing(
         private var riders: List<UUID> = emptyList()
         private var since: Long? = null
         private var skin: String? = null
+        private var character: UUID? = null
 
         fun type(type: String?): Builder = apply { this.type = type }
 
@@ -121,9 +131,12 @@ data class TrackedThing(
         /** The skin's texture hash; Paper's `PlayerProfile.textures.skin` URL gives it as its last path segment. */
         fun skin(hash: String?): Builder = apply { skin = hash }
 
+        /** The SneakyCharacterManager character id. */
+        fun character(id: UUID?): Builder = apply { character = id }
+
         /** @throws IllegalArgumentException when a value breaks the rules on [TrackedThing]'s properties. */
         fun build(): TrackedThing =
-            TrackedThing(category, kind, id, type, label ?: id, state, holder, attachedTo, place, owner, riders, since, skin)
+            TrackedThing(category, kind, id, type, label ?: id, state, holder, attachedTo, place, owner, riders, since, skin, character)
     }
 
     companion object {

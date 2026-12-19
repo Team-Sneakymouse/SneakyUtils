@@ -114,5 +114,7 @@ class TrackedThingsTest {
             TrackedThing.builder("npc", "sleeper", "1").skin("http://textures.minecraft.net/texture/ab12").build()
         }
         assertEquals("ab12", TrackedThing.builder("npc", "sleeper", "1").skin("ab12").build().skin)
+        val character = UUID.randomUUID()
+        assertEquals(character, TrackedThing.builder("npc", "sleeper", "1").character(character).build().character)
     }
 }

@@ -105,5 +105,14 @@ class TrackedThingsTest {
         assertEquals("vehicle:2", built.attachedTo)
         assertEquals(TrackedPlace("world", 1.0, 2.0, 3.0), built.place)
         assertNull(TrackedPlace.of(Location(null, 0.0, 0.0, 0.0)))
+        assertNull(built.skin)
+    }
+
+    @Test
+    fun aSkinIsATextureHash() {
+        assertThrows(IllegalArgumentException::class.java) {
+            TrackedThing.builder("npc", "sleeper", "1").skin("http://textures.minecraft.net/texture/ab12").build()
+        }
+        assertEquals("ab12", TrackedThing.builder("npc", "sleeper", "1").skin("ab12").build().skin)
     }
 }

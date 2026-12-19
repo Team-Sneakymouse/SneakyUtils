@@ -35,6 +35,8 @@ import java.util.UUID
  * @property owner Account that owns it, or null.
  * @property riders Accounts of the players aboard other than [holder] (a vehicle's passengers).
  * @property since When it entered [state], in epoch milliseconds, or null when unknown.
+ * @property skin The hash at the end of a skin's `textures.minecraft.net/texture/<hash>` URL, for something that looks
+ * like a player (an NPC): the map draws that face instead of the category icon. Null for anything else.
  */
 data class TrackedThing(
     val category: String,
@@ -49,7 +51,14 @@ data class TrackedThing(
     val owner: UUID?,
     val riders: List<UUID>,
     val since: Long?,
+    val skin: String?,
 ) {
+    /** Without a skin: the constructor before [skin] existed, kept so plugins built against it still run. */
+    constructor(
+        category: String, kind: String, id: String, type: String?, label: String, state: String, holder: UUID?,
+        attachedTo: String?, place: TrackedPlace?, owner: UUID?, riders: List<UUID>, since: Long?,
+    ) : this(category, kind, id, type, label, state, holder, attachedTo, place, owner, riders, since, null)
+
     init {
         require(WORD.matches(category)) { "category must be lower case [a-z0-9_], 1 to 32 characters: $category" }
         require(WORD.matches(kind)) { "kind must be lower case [a-z0-9_], 1 to 32 characters: $kind" }
@@ -59,6 +68,7 @@ data class TrackedThing(
         require(attachedTo == null || ID.matches(attachedTo.substringAfter(':')) && attachedTo.contains(':')) {
             "attachedTo must be kind:id: $attachedTo"
         }
+        require(skin == null || SKIN.matches(skin)) { "skin must be a texture hash, 1 to 128 hex digits: $skin" }
     }
 
     /** `kind:id`, the form the Dashboard and chronicle events name it by. */
@@ -79,6 +89,7 @@ data class TrackedThing(
         private var owner: UUID? = null
         private var riders: List<UUID> = emptyList()
         private var since: Long? = null
+        private var skin: String? = null
 
         fun type(type: String?): Builder = apply { this.type = type }
 
@@ -107,14 +118,18 @@ data class TrackedThing(
         /** Epoch milliseconds. */
         fun since(epochMillis: Long?): Builder = apply { since = epochMillis }
 
+        /** The skin's texture hash; Paper's `PlayerProfile.textures.skin` URL gives it as its last path segment. */
+        fun skin(hash: String?): Builder = apply { skin = hash }
+
         /** @throws IllegalArgumentException when a value breaks the rules on [TrackedThing]'s properties. */
         fun build(): TrackedThing =
-            TrackedThing(category, kind, id, type, label ?: id, state, holder, attachedTo, place, owner, riders, since)
+            TrackedThing(category, kind, id, type, label ?: id, state, holder, attachedTo, place, owner, riders, since, skin)
     }
 
     companion object {
         private val WORD = Regex("[a-z0-9_]{1,32}")
         private val ID = Regex("[A-Za-z0-9_.:-]{1,64}")
+        private val SKIN = Regex("[0-9a-fA-F]{1,128}")
 
         @JvmStatic
         fun builder(category: String, kind: String, id: String): Builder = Builder(category, kind, id)

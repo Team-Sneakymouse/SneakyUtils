@@ -44,6 +44,7 @@ once instead of within a second. A thing that only moves needs no call.
 | `owner` | Account that owns it. |
 | `riders` | Accounts aboard other than the holder. |
 | `since` | When it entered `state`, epoch milliseconds, when known. |
+| `skin` | For something that looks like a player (an NPC): the hash at the end of its skin's `textures.minecraft.net/texture/<hash>` URL, 1 to 128 hex digits. The map draws that face in the marker instead of the category icon. Paper's `PlayerProfile.getTextures().getSkin()` gives the URL. |
 
 The builder checks the format (lower-case words for category, kind and state; ids of `[A-Za-z0-9_.:-]`, at most 64
 characters) and throws `IllegalArgumentException` on a mistake. Text that the Dashboard can't show in full (a label

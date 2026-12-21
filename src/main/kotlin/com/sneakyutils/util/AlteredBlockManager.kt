@@ -199,13 +199,13 @@ class AlteredBlockManager(private val plugin: JavaPlugin) {
         val isNew = !alteredBlocks.containsKey(change.block)
         val alteredBlock = alteredBlocks.computeIfAbsent(change.block) { AlteredBlock(change) }
         alteredBlock.push(change, takesInventory)
-        warnUnsavedData(change)
         blocksByName.getOrPut(change.internalName) { HashSet() }.add(change.block)
         for (cause in change.causes) blocksByCause.getOrPut(cause) { HashSet() }.add(change.block)
         if (isNew) {
             indexBlock(change.block)
             alteredBlock.recordId = appliedRecordId ?: writeRecord(change.block, alteredBlock.restoreAt(0))
         }
+        warnUnsavedData(change)
     }
 
     /** Logs what undoing [change] cannot give back, when it replaced a block entity by another block type. */

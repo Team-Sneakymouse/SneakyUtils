@@ -13,6 +13,7 @@ import org.bukkit.Bukkit
 import org.bukkit.Chunk
 import org.bukkit.DyeColor
 import org.bukkit.Material
+import org.bukkit.Nameable
 import org.bukkit.NamespacedKey
 import org.bukkit.World
 import org.bukkit.block.Banner
@@ -21,9 +22,12 @@ import org.bukkit.block.Block
 import org.bukkit.block.BlockState
 import org.bukkit.block.Container
 import org.bukkit.block.CreatureSpawner
+import org.bukkit.block.DecoratedPot
 import org.bukkit.block.Jukebox
 import org.bukkit.block.Lectern
+import org.bukkit.block.Lockable
 import org.bukkit.block.Sign
+import org.bukkit.block.Skull
 import org.bukkit.block.TileState
 import org.bukkit.block.banner.Pattern
 import org.bukkit.block.banner.PatternType
@@ -195,12 +199,34 @@ class AlteredBlockManager(private val plugin: JavaPlugin) {
         val isNew = !alteredBlocks.containsKey(change.block)
         val alteredBlock = alteredBlocks.computeIfAbsent(change.block) { AlteredBlock(change) }
         alteredBlock.push(change, takesInventory)
+        warnUnsavedData(change)
         blocksByName.getOrPut(change.internalName) { HashSet() }.add(change.block)
         for (cause in change.causes) blocksByCause.getOrPut(cause) { HashSet() }.add(change.block)
         if (isNew) {
             indexBlock(change.block)
             alteredBlock.recordId = appliedRecordId ?: writeRecord(change.block, alteredBlock.restoreAt(0))
         }
+    }
+
+    /** Logs what undoing [change] cannot give back, when it replaced a block entity by another block type. */
+    private fun warnUnsavedData(change: Change) {
+        val state = change.fromState as? TileState ?: return
+        if (change.fromData.material == change.block.type) return
+        val lost = unsavedData(state)
+        if (lost.isEmpty()) return
+        logger.warning(
+            "Altered block '${change.internalName}' replaced ${change.fromData.material.key} at ${change.block.location}; " +
+                "it will come back without its ${lost.joinToString()}",
+        )
+    }
+
+    /** What [state] holds that [serializeTileData] does not save. */
+    private fun unsavedData(state: TileState): List<String> = buildList {
+        if (state is Skull && state.profile != null) add("skin")
+        if (state is DecoratedPot && state.sherds.values.any { it != Material.BRICK }) add("sherds")
+        if (state is Nameable && state.customName() != null) add("name")
+        if (state is Lockable && state.isLocked) add("lock")
+        if (state.persistentDataContainer.keys.any { it != restoredKey }) add("plugin data")
     }
 
     private fun indexBlock(block: Block) {

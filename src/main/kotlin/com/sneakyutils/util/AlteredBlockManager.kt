@@ -45,6 +45,7 @@ import java.util.logging.Logger
  * Shared reversible block changes. Call all APIs on the server thread.
  * Timed overloads require positive server-tick durations (not wall-clock time);
  * zero/negative values throw [IllegalArgumentException] before registration or mutation.
+ * An automatic undo due while the block's chunk is unloaded happens when that chunk next loads.
  * Automatic undo uses the supplied physics flag; explicit undo may override it and cancels the timer.
  * Register each Change instance only once while active, and undo that exact instance.
  *
@@ -61,6 +62,12 @@ import java.util.logging.Logger
 class AlteredBlockManager(private val plugin: JavaPlugin) {
 
     private val pendingUndos = IdentityHashMap<Change, BukkitTask>()
+
+    /** Changes whose timer ended while their chunk was not loaded: undone once it is (see [expire]). */
+    private val waitingUndos = IdentityHashMap<Change, WaitingUndo>()
+    private var waitingSequence = 0L
+
+    private class WaitingUndo(val applyPhysics: Boolean, val order: Long)
 
     /** Callbacks run once when their active change is undone or spliced out; see [onUndone]. */
     /** Changes that keep external edits (see [preserveExternalEdits]), with the data they wrote. */
@@ -357,10 +364,39 @@ class AlteredBlockManager(private val plugin: JavaPlugin) {
         task = Bukkit.getScheduler().runTaskLater(plugin, Runnable {
             if (pendingUndos[change] === task) {
                 pendingUndos.remove(change)
-                change.undo(applyPhysics)
+                expire(change, applyPhysics)
             }
         }, durationTicks)
         pendingUndos[change] = task
+    }
+
+    /** Undoes [change], whose timer ended; in an unloaded chunk it waits for the chunk rather than loading it. */
+    private fun expire(change: Change, applyPhysics: Boolean) {
+        val block = change.block
+        if (block.world.isChunkLoaded(block.x shr 4, block.z shr 4)) change.undo(applyPhysics)
+        else waitingUndos[change] = WaitingUndo(applyPhysics, waitingSequence++)
+    }
+
+    /**
+     * Undoes [chunk]'s waiting changes in the order their timers ended, on the next tick: the load may
+     * come from the middle of another change, and undoing with physics may touch neighbouring chunks.
+     */
+    private fun undoWaiting(chunk: Chunk) {
+        if (waitingUndos.isEmpty()) return
+        val blocks = blocksByChunk[chunk.world.uid]?.get(chunkKey(chunk.x, chunk.z)) ?: return
+        val due = collectChanges(blocks) { it in waitingUndos }.sortedBy { waitingUndos.getValue(it).order }
+        if (due.isEmpty()) return
+        Bukkit.getScheduler().runTask(plugin, Runnable {
+            for (change in due) {
+                // Gone: undone some other way since.
+                val waiting = waitingUndos.remove(change) ?: continue
+                try {
+                    expire(change, waiting.applyPhysics)
+                } catch (e: RuntimeException) {
+                    logger.severe("Failed to restore altered block at ${change.block.location}: ${e.message}")
+                }
+            }
+        })
     }
 
     /**
@@ -684,6 +720,7 @@ class AlteredBlockManager(private val plugin: JavaPlugin) {
             return
         }
         pendingUndos.remove(change)?.cancel()
+        waitingUndos.remove(change)
         val alteredBlock = alteredBlocks[block] ?: run {
             // a bulk view (getByBlock, getByCause): mend that block of its bulk change
             val slot = bulks.slotAt(block)
@@ -886,6 +923,7 @@ class AlteredBlockManager(private val plugin: JavaPlugin) {
      */
     fun restoreChunk(chunk: Chunk) {
         bulks.chunkLoaded(chunk)
+        undoWaiting(chunk)
         val pdc = chunk.persistentDataContainer
         val namespace = blockDataKey.namespace
         val keys = pdc.keys.filter { it.namespace == namespace && it.key.startsWith(RECORD_PREFIX) }

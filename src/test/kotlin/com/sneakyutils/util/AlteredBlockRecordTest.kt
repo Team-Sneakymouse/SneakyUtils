@@ -108,6 +108,46 @@ class AlteredBlockRecordTest {
     }
 
     @Test
+    fun aTimedUndoWaitsForItsChunkInsteadOfLoadingIt() {
+        val block = world.getBlockAt(33, 60, 33)
+        world.loadChunk(2, 2)
+        manager.apply("m", block, Material.AIR, false, 5L)
+        assertTrue(world.unloadChunk(2, 2))
+
+        server.scheduler.performTicks(20)
+        assertFalse(world.isChunkLoaded(2, 2))
+        assertTrue(manager.isTracked(block))
+
+        world.loadChunk(2, 2)
+        loadChunk(block)
+        server.scheduler.performTicks(1)
+        assertEquals(Material.STONE, block.type)
+        assertFalse(manager.isTracked(block))
+        assertFalse(manager.hasRecord(block))
+    }
+
+    @Test
+    fun aWaitingUndoLeavesUnexpiredChangesAndExplicitUndosAlone() {
+        val lasting = world.getBlockAt(33, 60, 33)
+        val undone = world.getBlockAt(34, 60, 33)
+        world.loadChunk(2, 2)
+        manager.apply("m", lasting, Material.AIR, false, 5L)
+        manager.apply("other", lasting, Material.GLASS, false, 1000L)
+        val change = manager.apply("m", undone, Material.AIR, false, 5L)
+        assertTrue(world.unloadChunk(2, 2))
+        server.scheduler.performTicks(20)
+
+        world.loadChunk(2, 2)
+        change.undo(false)
+        manager.apply("m", undone, Material.DIRT, false)
+        loadChunk(lasting)
+        server.scheduler.performTicks(1)
+        assertEquals(Material.GLASS, lasting.type)
+        assertEquals(listOf("other"), manager.getByBlock(lasting).map { it.internalName })
+        assertEquals(Material.DIRT, undone.type)
+    }
+
+    @Test
     fun aBlockBuiltAfterTheUndoIsNotOverwrittenWhenItsChunkLoads() {
         val block = world.getBlockAt(1, 60, 1)
         manager.apply("m", block, Material.AIR, false).undo(false)

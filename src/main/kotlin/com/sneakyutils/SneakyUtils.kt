@@ -7,6 +7,7 @@ import com.sneakyutils.secrets.SecretsCommand
 import com.sneakyutils.targets.VirtualTargets
 import com.sneakyutils.targets.VirtualTargetsListener
 import com.sneakyutils.tracking.TrackedThings
+import com.sneakyutils.body.PlayerSkins
 import com.sneakyutils.triggers.Triggers
 import com.sneakyutils.triggers.service.TriggersCommand
 import com.sneakyutils.triggers.service.TriggerService
@@ -46,6 +47,13 @@ open class SneakyUtils : JavaPlugin() {
         /** Concealed players ([com.sneakyutils.util.PlayerUtil.conceal]); null while SneakyUtils isn't enabled. */
         @JvmStatic
         fun getPlayerConcealment(): PlayerConcealment? = playerConcealment
+
+        private var playerSkins: PlayerSkins? = null
+
+        /** Pictures of players' skins, for bodies drawn as items (`docs/body.md`). Throws while SneakyUtils isn't enabled. */
+        @JvmStatic
+        fun getPlayerSkins(): PlayerSkins =
+            playerSkins ?: error("SneakyUtils is not enabled; PlayerSkins is unavailable")
 
         private var triggers: TriggerService? = null
 
@@ -116,6 +124,7 @@ open class SneakyUtils : JavaPlugin() {
         // Chunks loaded before this plugin enabled (spawn chunks) fired no ChunkLoadEvent for it.
         alteredBlockManager?.restoreLoadedChunks()
         playerConcealment = PlayerConcealment(this).also { it.start() }
+        playerSkins = PlayerSkins(this)
         saveDefaultConfig()
         PlayerCheckCache.active = PlayerCheckCache(this).also {
             it.configure(config)
@@ -140,6 +149,8 @@ open class SneakyUtils : JavaPlugin() {
         VirtualTargets.clear()
         PlayerCheckCache.active?.shutdown()
         PlayerCheckCache.active = null
+        playerSkins?.shutdown()
+        playerSkins = null
         playerConcealment?.shutdown()
         playerConcealment = null
         alteredBlockManager?.restoreAll()

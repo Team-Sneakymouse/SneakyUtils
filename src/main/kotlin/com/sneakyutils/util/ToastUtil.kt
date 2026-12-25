@@ -123,7 +123,10 @@ object ToastUtil {
             val advancement = build.invokeWithArguments(b, key)
 
             val done = newProgress.invokeWithArguments()
-            update.invokeWithArguments(done, newRequirements.invokeWithArguments(listOf(listOf(CRITERION))))
+            // One List alone goes to invokeWithArguments(List), which reads it as the argument list: so the argument
+            // (a list of lists) sits in a list of its own.
+            val criteria = listOf(listOf(CRITERION))
+            update.invokeWithArguments(done, newRequirements.invokeWithArguments(listOf(criteria)))
             grant.invokeWithArguments(done, CRITERION)
 
             val conn = connection.get(getHandle.invokeWithArguments(player))

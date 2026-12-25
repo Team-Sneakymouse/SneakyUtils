@@ -1,9 +1,11 @@
 package com.sneakyutils.util
 
 import com.sneakyutils.SneakyUtils
+import net.kyori.adventure.text.Component
 import org.bukkit.Material
 import org.bukkit.NamespacedKey
 import org.bukkit.block.Block
+import org.bukkit.block.Chest
 import org.bukkit.event.world.ChunkLoadEvent
 import org.bukkit.event.world.EntitiesLoadEvent
 import org.bukkit.persistence.PersistentDataType
@@ -16,6 +18,9 @@ import org.junit.jupiter.api.Test
 import org.mockbukkit.mockbukkit.MockBukkit
 import org.mockbukkit.mockbukkit.ServerMock
 import org.mockbukkit.mockbukkit.world.WorldMock
+import java.util.logging.Handler
+import java.util.logging.Level
+import java.util.logging.LogRecord
 
 /**
  * The crash fallback is one record per altered block in its chunk's PDC (saved in the same chunk
@@ -105,6 +110,71 @@ class AlteredBlockRecordTest {
         assertFalse(manager.hasRecord(block))
         assertFalse(manager.isTracked(block))
         assertTrue(manager.getByBlock(block).none { it === change })
+    }
+
+    @Test
+    fun aTimedUndoWaitsForItsChunkInsteadOfLoadingIt() {
+        val block = world.getBlockAt(33, 60, 33)
+        world.loadChunk(2, 2)
+        manager.apply("m", block, Material.AIR, false, 5L)
+        assertTrue(world.unloadChunk(2, 2))
+
+        server.scheduler.performTicks(20)
+        assertFalse(world.isChunkLoaded(2, 2))
+        assertTrue(manager.isTracked(block))
+
+        world.loadChunk(2, 2)
+        loadChunk(block)
+        server.scheduler.performTicks(1)
+        assertEquals(Material.STONE, block.type)
+        assertFalse(manager.isTracked(block))
+        assertFalse(manager.hasRecord(block))
+    }
+
+    @Test
+    fun aWaitingUndoLeavesUnexpiredChangesAndExplicitUndosAlone() {
+        val lasting = world.getBlockAt(33, 60, 33)
+        val undone = world.getBlockAt(34, 60, 33)
+        world.loadChunk(2, 2)
+        manager.apply("m", lasting, Material.AIR, false, 5L)
+        manager.apply("other", lasting, Material.GLASS, false, 1000L)
+        val change = manager.apply("m", undone, Material.AIR, false, 5L)
+        assertTrue(world.unloadChunk(2, 2))
+        server.scheduler.performTicks(20)
+
+        world.loadChunk(2, 2)
+        change.undo(false)
+        manager.apply("m", undone, Material.DIRT, false)
+        loadChunk(lasting)
+        server.scheduler.performTicks(1)
+        assertEquals(Material.GLASS, lasting.type)
+        assertEquals(listOf("other"), manager.getByBlock(lasting).map { it.internalName })
+        assertEquals(Material.DIRT, undone.type)
+    }
+
+    @Test
+    fun aBlockWhoseExtraDataCannotBeRestoredIsLogged() {
+        val warnings = ArrayList<String>()
+        plugin.logger.addHandler(object : Handler() {
+            override fun publish(record: LogRecord) { if (record.level == Level.WARNING) warnings += record.message }
+            override fun flush() {}
+            override fun close() {}
+        })
+        val plain = world.getBlockAt(1, 60, 1)
+        plain.type = Material.CHEST
+        val named = world.getBlockAt(3, 60, 1)
+        named.type = Material.CHEST
+        val state = named.state as Chest
+        state.customName(Component.text("Loot"))
+        state.persistentDataContainer.set(NamespacedKey(plugin, "owner"), PersistentDataType.STRING, "x")
+        state.update(true)
+
+        manager.apply("m", plain, Material.AIR, false)
+        manager.apply("m", world.getBlockAt(5, 60, 1), Material.AIR, false)
+        assertTrue(warnings.isEmpty(), warnings.toString())
+        manager.apply("m", named, Material.AIR, false)
+        assertEquals(1, warnings.size, warnings.toString())
+        assertTrue(warnings[0].contains("name, plugin data"), warnings[0])
     }
 
     @Test

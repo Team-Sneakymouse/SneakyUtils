@@ -13,6 +13,7 @@ import org.bukkit.Bukkit
 import org.bukkit.Chunk
 import org.bukkit.DyeColor
 import org.bukkit.Material
+import org.bukkit.Nameable
 import org.bukkit.NamespacedKey
 import org.bukkit.World
 import org.bukkit.block.Banner
@@ -21,9 +22,12 @@ import org.bukkit.block.Block
 import org.bukkit.block.BlockState
 import org.bukkit.block.Container
 import org.bukkit.block.CreatureSpawner
+import org.bukkit.block.DecoratedPot
 import org.bukkit.block.Jukebox
 import org.bukkit.block.Lectern
+import org.bukkit.block.Lockable
 import org.bukkit.block.Sign
+import org.bukkit.block.Skull
 import org.bukkit.block.TileState
 import org.bukkit.block.banner.Pattern
 import org.bukkit.block.banner.PatternType
@@ -45,6 +49,7 @@ import java.util.logging.Logger
  * Shared reversible block changes. Call all APIs on the server thread.
  * Timed overloads require positive server-tick durations (not wall-clock time);
  * zero/negative values throw [IllegalArgumentException] before registration or mutation.
+ * An automatic undo due while the block's chunk is unloaded happens when that chunk next loads.
  * Automatic undo uses the supplied physics flag; explicit undo may override it and cancels the timer.
  * Register each Change instance only once while active, and undo that exact instance.
  *
@@ -61,6 +66,12 @@ import java.util.logging.Logger
 class AlteredBlockManager(private val plugin: JavaPlugin) {
 
     private val pendingUndos = IdentityHashMap<Change, BukkitTask>()
+
+    /** Changes whose timer ended while their chunk was not loaded: undone once it is (see [expire]). */
+    private val waitingUndos = IdentityHashMap<Change, WaitingUndo>()
+    private var waitingSequence = 0L
+
+    private class WaitingUndo(val applyPhysics: Boolean, val order: Long)
 
     /** Callbacks run once when their active change is undone or spliced out; see [onUndone]. */
     /** Changes that keep external edits (see [preserveExternalEdits]), with the data they wrote. */
@@ -194,6 +205,28 @@ class AlteredBlockManager(private val plugin: JavaPlugin) {
             indexBlock(change.block)
             alteredBlock.recordId = appliedRecordId ?: writeRecord(change.block, alteredBlock.restoreAt(0))
         }
+        warnUnsavedData(change)
+    }
+
+    /** Logs what undoing [change] cannot give back, when it replaced a block entity by another block type. */
+    private fun warnUnsavedData(change: Change) {
+        val state = change.fromState as? TileState ?: return
+        if (change.fromData.material == change.block.type) return
+        val lost = unsavedData(state)
+        if (lost.isEmpty()) return
+        logger.warning(
+            "Altered block '${change.internalName}' replaced ${change.fromData.material.key} at ${change.block.location}; " +
+                "it will come back without its ${lost.joinToString()}",
+        )
+    }
+
+    /** What [state] holds that [serializeTileData] does not save. */
+    private fun unsavedData(state: TileState): List<String> = buildList {
+        if (state is Skull && state.profile != null) add("skin")
+        if (state is DecoratedPot && state.sherds.values.any { it != Material.BRICK }) add("sherds")
+        if (state is Nameable && state.customName() != null) add("name")
+        if (state is Lockable && state.isLocked) add("lock")
+        if (state.persistentDataContainer.keys.any { it != restoredKey }) add("plugin data")
     }
 
     private fun indexBlock(block: Block) {
@@ -357,10 +390,39 @@ class AlteredBlockManager(private val plugin: JavaPlugin) {
         task = Bukkit.getScheduler().runTaskLater(plugin, Runnable {
             if (pendingUndos[change] === task) {
                 pendingUndos.remove(change)
-                change.undo(applyPhysics)
+                expire(change, applyPhysics)
             }
         }, durationTicks)
         pendingUndos[change] = task
+    }
+
+    /** Undoes [change], whose timer ended; in an unloaded chunk it waits for the chunk rather than loading it. */
+    private fun expire(change: Change, applyPhysics: Boolean) {
+        val block = change.block
+        if (block.world.isChunkLoaded(block.x shr 4, block.z shr 4)) change.undo(applyPhysics)
+        else waitingUndos[change] = WaitingUndo(applyPhysics, waitingSequence++)
+    }
+
+    /**
+     * Undoes [chunk]'s waiting changes in the order their timers ended, on the next tick: the load may
+     * come from the middle of another change, and undoing with physics may touch neighbouring chunks.
+     */
+    private fun undoWaiting(chunk: Chunk) {
+        if (waitingUndos.isEmpty()) return
+        val blocks = blocksByChunk[chunk.world.uid]?.get(chunkKey(chunk.x, chunk.z)) ?: return
+        val due = collectChanges(blocks) { it in waitingUndos }.sortedBy { waitingUndos.getValue(it).order }
+        if (due.isEmpty()) return
+        Bukkit.getScheduler().runTask(plugin, Runnable {
+            for (change in due) {
+                // Gone: undone some other way since.
+                val waiting = waitingUndos.remove(change) ?: continue
+                try {
+                    expire(change, waiting.applyPhysics)
+                } catch (e: RuntimeException) {
+                    logger.severe("Failed to restore altered block at ${change.block.location}: ${e.message}")
+                }
+            }
+        })
     }
 
     /**
@@ -684,6 +746,7 @@ class AlteredBlockManager(private val plugin: JavaPlugin) {
             return
         }
         pendingUndos.remove(change)?.cancel()
+        waitingUndos.remove(change)
         val alteredBlock = alteredBlocks[block] ?: run {
             // a bulk view (getByBlock, getByCause): mend that block of its bulk change
             val slot = bulks.slotAt(block)
@@ -886,6 +949,7 @@ class AlteredBlockManager(private val plugin: JavaPlugin) {
      */
     fun restoreChunk(chunk: Chunk) {
         bulks.chunkLoaded(chunk)
+        undoWaiting(chunk)
         val pdc = chunk.persistentDataContainer
         val namespace = blockDataKey.namespace
         val keys = pdc.keys.filter { it.namespace == namespace && it.key.startsWith(RECORD_PREFIX) }

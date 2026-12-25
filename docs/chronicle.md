@@ -55,12 +55,23 @@ Limits: 32 targets, things and details each; detail text is cut at 1024 characte
 
 ## Speech
 
-Put what a player said or typed in `text`, never in a detail. The recorder never stores out-of-character lines or
-speech in private places, and it can only apply those rules to `text`. Say who heard it with `heardBy` when your
-plugin decides that (a chat channel's hearers, the other end of a phone call). `heardBy(emptyList())` means nobody
-heard it; not calling it means you don't know, and the recorder may work it out.
+Put what a player said or typed in `text`, never in a detail. Say who heard or saw it with `heardBy` when your
+plugin decides that (a chat channel's hearers, the members of a group chat). `heardBy(emptyList())` means nobody
+heard it; not calling it means you don't know, and the recorder may work it out: everyone near the place. So text that
+nobody nearby hears (a letter, a text message) needs `heardBy`.
 
-The private-place rule is applied to where the speech happened, so the recorder has to know that place:
+**Only short-range speech can be out of character.** For `chat.message`, `chat.emote` and `voice.utterance` the recorder
+leaves out lines that start with `((` and speech in private places (the Speakeasy). Text of every other type (a letter, a
+group chat, a note, a walkie-talkie, a signed book) is in character wherever it was written: the recorder always stores
+it, and a reporter doesn't filter it either. A new way of speaking to those nearby has to be added to that list in
+SneakyChronicle (`record/NeverStored.kt`).
+
+**Speech on a phone call** is in character too, wherever the speaker stands. Report it as `voice.utterance` with
+`thing("call", callUuid)`, which is how the recorder knows, and the others on the call as targets; leave `heardBy` to the
+recorder, which adds who stood nearby. SneakyCellPhones reports the call itself (placed, answered, ended) with the same
+thing.
+
+For short-range speech, the private-place rule is applied to where it happened, so the recorder has to know that place:
 
 - A report on the server thread, made at the moment of speaking (chat, an emote), needs nothing: the recorder reads
   where the actor stands.
@@ -68,7 +79,7 @@ The private-place rule is applied to where the speech happened, so the recorder 
   while speaking, with `at(...)`. Otherwise speech from inside a private place is stored once the speaker has
   walked out.
 - A report off the server thread must give the place with `at(world, x, y, z)`. The recorder finishes such a report a
-  tick later and does not trust where the actor stands by then: without a place, the text is not stored.
+  tick later and does not trust where the actor stands by then: without a place, the speech is not stored.
 
 For speech with a duration, give both ends, to the millisecond if you can: video is cut on these times.
 

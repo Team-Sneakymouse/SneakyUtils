@@ -52,8 +52,8 @@ class ChronicleEvent private constructor(builder: Builder, async: Boolean) : Eve
     val details: Map<String, Any> = Collections.unmodifiableMap(LinkedHashMap(builder.details))
 
     /**
-     * What a player said or typed, when that is what happened. The recorder's rules about what is never stored
-     * (out-of-character lines, private places) apply to every event that has text, whatever its type.
+     * What a player said or typed, when that is what happened. The recorder never stores short-range speech (chat,
+     * emotes, voice) that is out of character; text of every other type is always stored.
      */
     val text: String? = builder.text
 

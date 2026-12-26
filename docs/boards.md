@@ -25,8 +25,8 @@ takes are cut by SneakyDashboardLink, not refused.
 ## Buttons
 
 A board may have fixed actions (`action(id, label)`), and each row says which of them would work on it now
-(`actions(ids)`). The board's `actions` and `log` and a row's `note` and `actions` go only to the people who may use
-the buttons; every admin sees the rest, so don't put a hint about them into a title, score or cell.
+(`actions(ids)`). A row's `note` says what they did to it, the board's `log` who did what. Every admin of the Dashboard
+sees all of a board and may use its buttons.
 
 Boards go one way. A click comes back through the owning plugin's own database function plus `NOTIFY`, like the
 Dashboard's other edits, and the plugin enforces every limit itself. SneakyRunway is the example (its

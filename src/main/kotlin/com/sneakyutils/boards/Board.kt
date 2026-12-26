@@ -9,8 +9,7 @@ package com.sneakyutils.boards
  *     .build()
  * ```
  *
- * [actions], [log] and a row's [BoardRow.note] and [BoardRow.actions] are for the people who may use the actions; the
- * Dashboard shows everything else to every admin. Never put into the open part what only they should see.
+ * The Dashboard shows all of it to every admin, and every admin may use the [actions].
  *
  * @property kind What sort of board it is, lower case; the Dashboard picks what a button calls by it: `runway`.
  * @property id This one show or contest: 1 to 64 characters of `[A-Za-z0-9_.:-]`.
@@ -88,7 +87,7 @@ data class Board(
  * @property id What an action names it by, stable while the board is on (a character's uuid).
  * @property state One lower-case word: `walking`, `walked`.
  * @property cells Plain text, one per column of the board.
- * @property note A few words only the people who may use the actions see ("+3%"), or null.
+ * @property note A few words on what the actions did to this row ("+3%"), or null.
  * @property actions The ids of the board's actions that would work on this row now.
  */
 data class BoardRow(

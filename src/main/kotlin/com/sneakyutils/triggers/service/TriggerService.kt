@@ -1061,8 +1061,6 @@ internal class TriggerService(
         return sub
     }
 
-    // ---------------------------------------------------------------- Triggers: not yet built
-
     // ---------------------------------------------------------------- Triggers: timers
 
     private fun checkInterval(intervalTicks: Int) {

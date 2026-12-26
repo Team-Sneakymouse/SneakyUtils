@@ -1,5 +1,6 @@
 package com.sneakyutils
 
+import com.sneakyutils.boards.Boards
 import com.sneakyutils.integration.Probe
 import com.sneakyutils.secrets.SecretService
 import com.sneakyutils.secrets.Secrets
@@ -88,6 +89,16 @@ open class SneakyUtils : JavaPlugin() {
         @JvmStatic
         fun trackedThingsOrNull(): TrackedThings? = trackedThings
 
+        private var boards: Boards? = null
+
+        /** The score boards of the Dashboard's Shows page ([Boards], `docs/boards.md`). Throws while SneakyUtils isn't enabled. */
+        @JvmStatic
+        fun getBoards(): Boards = boards ?: error("SneakyUtils is not enabled; Boards is unavailable")
+
+        /** The score boards, or null while SneakyUtils isn't enabled. */
+        @JvmStatic
+        fun boardsOrNull(): Boards? = boards
+
         fun log(message: String) {
             instance.logger.info(message)
         }
@@ -132,6 +143,7 @@ open class SneakyUtils : JavaPlugin() {
         }
         triggers = TriggerService(this, probe).also { it.start() }
         trackedThings = TrackedThings(this).also { it.start() }
+        boards = Boards(this).also { it.start() }
         secretService = SecretService(this).also { it.start() }
         server.pluginManager.registerEvents(VirtualTargetsListener(), this)
         probe.hook()
@@ -142,6 +154,8 @@ open class SneakyUtils : JavaPlugin() {
         probe.unhook()
         secretService?.shutdown()
         secretService = null
+        boards?.shutdown()
+        boards = null
         trackedThings?.shutdown()
         trackedThings = null
         triggers?.shutdown()

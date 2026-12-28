@@ -85,9 +85,9 @@ Plugins.whenEnabled(this, "SneakyNPCs", () -> ShopHook.start(this));
 
 ### Commands in a Paper plugin
 
-Paper ignores `commands:` in a `paper-plugin.yml`, and `getCommand(...)` throws during `onEnable` and finds nothing later. A plugin whose handlers are
-`CommandExecutor`s registers them with `ExecutorCommand`; names, permission, usage and tab completion then work as they did
-in `plugin.yml`:
+Paper ignores `commands:` in a `paper-plugin.yml`, and `getCommand(...)` throws during `onEnable` and finds nothing later.
+A plugin whose handlers are `CommandExecutor`s registers them with `ExecutorCommand`; names, permission, usage and tab
+completion then work as they did in `plugin.yml`:
 
 ```java
 // first thing in onEnable
@@ -99,11 +99,13 @@ ExecutorCommand.register(this, "shop", List.of("store"), "shops.admin", "Opens t
 - The last argument is a separate `TabCompleter`. With `null` the executor is asked if it is one, then player names are
   suggested.
 - One call per command, in the order of the old `plugin.yml`. The first command keeps its name; an alias goes to a later
-  command that has it as its name. A second call for the same name doesn't replace the handler, except behind
-  `plugin:name`.
+  command that has it as its name. A second call for the same name doesn't replace the handler, except behind the
+  `plugin:` forms.
+- A command without a `setExecutor` was handled by the plugin itself: pass `this`.
 - A handler that `onEnable` creates later goes in as a lambda that looks it up. If it completes too, pass a second lambda
   as the completer.
 - Permission, description and usage are three strings in a row, and nothing notices when two are swapped.
+- There is no counterpart to `permission-message`.
 - `Bukkit.getPluginCommand` doesn't find these commands; `Bukkit.getCommandMap().getCommand` does.
 
 ### Platform-free helpers (`sneakyutils-common`)

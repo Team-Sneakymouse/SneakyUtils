@@ -43,14 +43,15 @@ public final class ExecutorCommand extends Command implements PluginIdentifiable
      * Call first thing in onEnable, once per command and in the order of the old plugin.yml: Paper registers plugin.yml
      * commands right before onEnable, and the order decides who gets a label that two commands want. The first one keeps
      * its name; an alias goes to a later command that has it as its name. A second call for the same name doesn't replace
-     * the first one's executor, except behind {@code plugin:name}.
+     * the first one's executor, except behind the {@code plugin:} forms.
      *
      * <p>Mind the order of {@code permission}, {@code description} and {@code usage}: nothing notices when two are swapped.
      *
      * @param permission null for everyone; "a;b" when either is enough
      * @param usage      shown when the executor returns false, with {@code <command>} replaced by the label; "" for nothing
-     * @param executor   for a handler that onEnable creates later, pass a lambda that looks it up when it runs. A lambda is
-     *                   no TabCompleter, so if the handler is one, pass a second lambda as the completer
+     * @param executor   the plugin itself for a command that had no setExecutor. For a handler that onEnable creates later,
+     *                   pass a lambda that looks it up when it runs. A lambda is no TabCompleter, so if the handler is one,
+     *                   pass a second lambda as the completer
      * @param completer  asked first. When it is null or returns null, the executor is asked if it is a TabCompleter too, and
      *                   otherwise online players' names are suggested
      */
@@ -83,7 +84,7 @@ public final class ExecutorCommand extends Command implements PluginIdentifiable
     @Override
     public List<String> tabComplete(CommandSender sender, String label, String[] args) {
         try {
-            @Nullable List<String> found = completer == null ? null : completer.onTabComplete(sender, this, label, args);
+            List<String> found = completer == null ? null : completer.onTabComplete(sender, this, label, args);
             if (found == null && executor instanceof TabCompleter own) found = own.onTabComplete(sender, this, label, args);
             return found == null ? super.tabComplete(sender, label, args) : found;
         } catch (Throwable t) {

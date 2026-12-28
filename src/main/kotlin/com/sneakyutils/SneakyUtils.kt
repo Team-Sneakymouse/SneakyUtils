@@ -2,6 +2,7 @@ package com.sneakyutils
 
 import com.sneakyutils.boards.Boards
 import com.sneakyutils.integration.Probe
+import com.sneakyutils.paystubs.PaystubDays
 import com.sneakyutils.secrets.SecretService
 import com.sneakyutils.secrets.Secrets
 import com.sneakyutils.secrets.SecretsCommand
@@ -104,6 +105,9 @@ open class SneakyUtils : JavaPlugin() {
         }
     }
 
+    /** One paystub a day ([com.sneakyutils.paystubs.Paystubs], `docs/paystubs.md`). */
+    private var paystubDays: PaystubDays? = null
+
     override fun onLoad() {
         instance = this
         // Registered once, here: Paper refuses lifecycle handlers after the first enable. The command reads the
@@ -145,6 +149,7 @@ open class SneakyUtils : JavaPlugin() {
         trackedThings = TrackedThings(this).also { it.start() }
         boards = Boards(this).also { it.start() }
         secretService = SecretService(this).also { it.start() }
+        paystubDays = PaystubDays(this).also { it.start() }
         server.pluginManager.registerEvents(VirtualTargetsListener(), this)
         probe.hook()
         logger.info("SneakyUtils enabled.")
@@ -152,6 +157,8 @@ open class SneakyUtils : JavaPlugin() {
 
     override fun onDisable() {
         probe.unhook()
+        paystubDays?.shutdown()
+        paystubDays = null
         secretService?.shutdown()
         secretService = null
         boards?.shutdown()

@@ -327,7 +327,8 @@ in the registering plugin.
 `com.sneakyutils.util.PlayerUtil` exposes Java-static and Kotlin-callable helpers:
 
 ```java
-String name = PlayerUtil.getCharacterName(player);
+String name = PlayerUtil.getCharacterName(player);  // the Minecraft name when there's no character name
+String poster = PlayerUtil.getCharacterName(player, "Unknown"); // your own default instead of the Minecraft name
 boolean target = PlayerUtil.canTarget(player);       // creative excluded
 boolean creativeTarget = PlayerUtil.canTarget(player, true);
 boolean onDuty = PlayerUtil.onDuty(player);          // dispatch duty (paladin character required by Dispatch)
@@ -343,8 +344,8 @@ prefix or gender suffix). The result is preserved exactly: no local stripping,
 trimming, formatting repairs or recursive placeholder expansion. Insert it as
 literal text rather than parsing it as MiniMessage. If SCM or PAPI is absent or
 disabled, the expansion is missing, or the result is blank/unresolved, the helper
-returns `player.getName()`. Plugin availability (SCM, PAPI) is checked on every call; the
-name itself is cached (see [Cached checks](#cached-checks)).
+returns the default you passed, else `player.getName()`. Plugin availability (SCM, PAPI) is
+checked on every call; the name itself is cached (see [Cached checks](#cached-checks)).
 
 `characterId(player)` returns the UUID string of the player's active SCM character from
 `%sneakycharacters_character_uuid%`, unchanged. It returns null when SCM or PAPI is absent or

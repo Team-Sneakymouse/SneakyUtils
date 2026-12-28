@@ -12,7 +12,9 @@ object PlayerUtil {
     private const val DUTY_PLACEHOLDER = "%sneakydispatch_on_duty%"
 
     /**
-     * SCM's registered noformat output, unchanged. Call on the server thread. Cached per player for
+     * SCM's registered noformat output, unchanged, or [default] when it can't be told: SCM or PlaceholderAPI is
+     * unavailable, the player has no character, or the name is blank or unresolved. Pass a [default] where the account
+     * name must not show. Call on the server thread. Cached per player (never the default) for
      * `player-util.character-cache-ticks` (dropped on character load, rename and quit).
      *
      * Known limits, bounded by `player-util.character-cache-ticks` (default 20): during an SCM puppet swap, listeners
@@ -22,12 +24,13 @@ object PlayerUtil {
      * [clearCachedChecks] after making such a change.
      */
     @JvmStatic
-    fun getCharacterName(player: Player): String {
-        if (!characterPlaceholdersAvailable()) return player.name
+    @JvmOverloads
+    fun getCharacterName(player: Player, default: String = player.name): String {
+        if (!characterPlaceholdersAvailable()) return default
         return cached(PlayerCheckCache.Check.CHARACTER_NAME, player) {
             PlaceholderUtil.setPlaceholders(player, NAME_PLACEHOLDER)
                 .takeUnless { it.isNullOrBlank() || it == NAME_PLACEHOLDER }
-        } ?: player.name
+        } ?: default
     }
 
     /**

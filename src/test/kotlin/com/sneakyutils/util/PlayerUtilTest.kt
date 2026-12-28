@@ -129,7 +129,18 @@ class PlayerUtilTest {
     fun `unavailable name falls back`(name: String?) {
         enableNames()
         expansion("sneakycharacters", "character_name_noformat") { name }
-        assertEquals("MinecraftName", PlayerUtil.getCharacterName(server.addPlayer("MinecraftName")))
+        val player = server.addPlayer("MinecraftName")
+        assertEquals("MinecraftName", PlayerUtil.getCharacterName(player))
+        assertEquals("Unknown", PlayerUtil.getCharacterName(player, "Unknown"))
+    }
+
+    @Test
+    fun `the caller's default stands in only without a character name`() {
+        val player = server.addPlayer("MinecraftName")
+        assertEquals("Unknown", PlayerUtil.getCharacterName(player, "Unknown"))
+        enableNames()
+        expansion("sneakycharacters", "character_name_noformat") { "Momo" }
+        assertEquals("Momo", PlayerUtil.getCharacterName(player, "Unknown"))
     }
 
     @Test

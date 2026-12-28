@@ -17,16 +17,19 @@ import org.bukkit.potion.PotionEffectType
 import java.util.UUID
 import java.util.logging.Level
 
-/** What `/heal` does (Rob, 2026-12-28): full health, everything harmful gone, and no damage for [IMMUNE_TICKS]. */
+/**
+ * What `/heal` does (Rob, 2026-12-28): full health, everything harmful gone, and no damage for [IMMUNE_TICKS]. Other plugins
+ * heal the same way, without the protection: [SneakyUtils.heal][com.sneakyutils.SneakyUtils.Companion.heal].
+ */
 internal class Healing(private val plugin: Plugin) : Listener {
     /** The server tick each healed player can be hurt again. */
     private val immuneUntil = HashMap<UUID, Int>()
 
     fun start() = plugin.server.pluginManager.registerEvents(this, plugin)
 
-    /** Heals [player]. Does nothing to the dead: a heal never revives. */
-    fun heal(player: Player) {
-        if (dead(player)) return
+    /** Heals [player] and keeps damage off them for a while if [protect]. False, and nothing done, for the dead: a heal never revives. */
+    fun heal(player: Player, protect: Boolean): Boolean {
+        if (dead(player)) return false
         for (effect in player.activePotionEffects) {
             if (effect.type.effectCategory == PotionEffectType.Category.HARMFUL) player.removePotionEffect(effect.type)
         }
@@ -35,7 +38,8 @@ internal class Healing(private val plugin: Plugin) : Listener {
         player.remainingAir = player.maximumAir
         reach("MagicSpells") { clearSpells(it, player) }
         fill(player)
-        immuneUntil[player.uniqueId] = plugin.server.currentTick + IMMUNE_TICKS
+        if (protect) immuneUntil[player.uniqueId] = plugin.server.currentTick + IMMUNE_TICKS
+        return true
     }
 
     /** Dead, watching their own death (SneakyHoldover's respawn is a spectator), or a ghost waiting for the Clerics. */
@@ -69,7 +73,7 @@ internal class Healing(private val plugin: Plugin) : Listener {
         try {
             call(other.javaClass.classLoader)
         } catch (e: ReflectiveOperationException) {
-            plugin.logger.log(Level.WARNING, "/heal couldn't reach $name", e)
+            plugin.logger.log(Level.WARNING, "A heal couldn't reach $name", e)
         }
     }
 

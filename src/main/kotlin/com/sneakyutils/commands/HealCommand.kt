@@ -21,7 +21,7 @@ internal class HealCommand(private val healing: Healing) : ReplacedCommand {
             target == null -> refuse(sender, "No player called ${words[0]} is online.")
             target == sender && !maySelf(sender) -> refuse(sender, "You can't heal yourself.")
             target != sender && !mayOthers(sender) -> refuse(sender, "You can't heal other players.")
-            else -> healing.heal(target)
+            else -> healing.heal(target, protect = true)
         }
     }
 

@@ -19,6 +19,7 @@ import com.sneakyutils.util.AlteredBlockManager
 import com.sneakyutils.util.PlayerCheckCache
 import com.sneakyutils.util.PlayerConcealment
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents
+import org.bukkit.entity.Player
 import org.bukkit.plugin.java.JavaPlugin
 
 /**
@@ -100,6 +101,13 @@ open class SneakyUtils : JavaPlugin() {
         /** The score boards, or null while SneakyUtils isn't enabled. */
         @JvmStatic
         fun boardsOrNull(): Boards? = boards
+
+        /**
+         * Heals [player] as `/heal` does, but without its 3 seconds of protection: full health, and everything harmful gone
+         * (`docs/replaced-commands.md`). False, and nothing done, when they are dead. Main thread.
+         */
+        @JvmStatic
+        fun heal(player: Player): Boolean = instance.replacedCommands.healing.heal(player, protect = false)
 
         fun log(message: String) {
             instance.logger.info(message)

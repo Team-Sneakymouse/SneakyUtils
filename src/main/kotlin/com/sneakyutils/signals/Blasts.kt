@@ -105,7 +105,7 @@ internal class Blasts(private val plugin: Plugin) : Listener {
             return
         }
         if (e.entity is AbstractWindCharge) return
-        pending += Pending(e.location, e.entity)
+        pending += Pending(middle(e.location), e.entity)
         flushSoon()
     }
 
@@ -145,5 +145,9 @@ internal class Blasts(private val plugin: Plugin) : Listener {
         for ((d, list) in blocks) Bukkit.getPluginManager().callEvent(BlocksDamagedEvent(d.name, list, d.explosion))
     }
 
-    private fun same(a: Location, b: Location) = a.world == b.world && a.x == b.x && a.y == b.y && a.z == b.z
+    /** The server only tells a game event's block (its corner), never the exact spot. */
+    private fun same(a: Location, b: Location) =
+        a.world == b.world && a.blockX == b.blockX && a.blockY == b.blockY && a.blockZ == b.blockZ
+
+    private fun middle(l: Location) = Location(l.world, l.blockX + 0.5, l.blockY + 0.5, l.blockZ + 0.5)
 }

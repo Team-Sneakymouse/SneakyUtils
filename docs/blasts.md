@@ -16,6 +16,9 @@ BlastEvent.fire(at, radius, player)
   always `SERVER_RADIUS`, because the server doesn't tell the explosion's power. Call `fire` too for a much bigger one.
 - **Never:** fireworks, wind charges and wind bursts, and explosions another plugin cancelled.
 - It comes a tick after the server's explosion, and at once from `fire`. The same explosion can be heard twice.
-- `BlocksDamagedEvent` has the blocks that `AlteredBlockManager.apply` removed as `damage` or `explosion`, one event per
-  tick and name. Bulk changes (`bulk`) aren't in it.
+- `BlocksDamagedEvent` has the blocks that `AlteredBlockManager.apply` removed as `damage`, `explosion` or `fire`: one
+  event per tick and name, with explosions in one of their own. Bulk changes (`bulk`) aren't in it.
 - A plugin that may run with an older SneakyUtils catches `LinkageError` around `fire`.
+- With an older SneakyUtils a listener class that handles either event isn't registered at all, so give them a class of
+  their own.
+- An explosion whose game event another plugin cancels isn't heard either.

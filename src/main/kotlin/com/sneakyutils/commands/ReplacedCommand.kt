@@ -25,7 +25,7 @@ internal interface ReplacedCommand : BasicCommand {
 
 /** Every CMI command we replaced. To replace another: write its class, add it to [all], and add it to the docs page. */
 internal class ReplacedCommands(plugin: Plugin) {
-    private val healing = Healing(plugin)
+    val healing = Healing(plugin)
     private val all: List<ReplacedCommand> = listOf(HealCommand(healing))
     private val takeover = CommandTakeover(plugin, all.associateBy { it.name })
 

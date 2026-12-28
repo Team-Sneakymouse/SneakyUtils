@@ -32,6 +32,8 @@ tidier but not needed.
   does whatever sets health directly instead of dealing damage.
 - Nobody gets a message, sound or effect. Only a mistake is answered: a player who isn't online (or whom the sender
   can't see), no permission, or wrong arguments.
+- Another plugin that heals somebody calls `SneakyUtils.heal(player)`: the same, without the 3 seconds. It answers `false`
+  for the dead.
 - The dead are left alone: dead, spectating (the respawn scene is), or a ghost waiting for the Clerics.
 
 | Permission | Also accepted | For |

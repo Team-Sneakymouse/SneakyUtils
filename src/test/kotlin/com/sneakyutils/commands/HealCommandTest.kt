@@ -76,6 +76,31 @@ class HealCommandTest {
     }
 
     @Test
+    fun otherPluginsHealWithoutTheProtection() {
+        other.health = 3.0
+        other.fireTicks = 100
+        other.addPotionEffect(PotionEffect(PotionEffectType.POISON, 200, 0))
+        assertTrue(SneakyUtils.heal(other))
+        assertEquals(20.0, other.health)
+        assertEquals(0, other.fireTicks)
+        assertFalse(other.hasPotionEffect(PotionEffectType.POISON))
+        assertTrue(hurts(other))
+    }
+
+    @Test
+    fun healingAgainKeepsTheProtectionOfTheCommand() {
+        run(staff, "heal other")
+        assertTrue(SneakyUtils.heal(other))
+        assertFalse(hurts(other))
+    }
+
+    @Test
+    fun otherPluginsCannotHealTheDead() {
+        other.gameMode = GameMode.SPECTATOR
+        assertFalse(SneakyUtils.heal(other))
+    }
+
+    @Test
     fun healsSomeoneElseOnly() {
         staff.health = 3.0
         other.health = 3.0

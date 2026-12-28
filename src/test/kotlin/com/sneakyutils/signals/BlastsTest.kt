@@ -73,7 +73,7 @@ class BlastsTest {
         boom(at)
         assertTrue(heard.isEmpty())
         server.scheduler.performOneTick()
-        assertEquals(at, heard.single().location)
+        assertEquals(Location(world, 10.5, 5.5, 10.5), heard.single().location)   // the middle of its block
         assertEquals(BlastEvent.SERVER_RADIUS, heard.single().radius)
         server.scheduler.performTicks(5)
         assertEquals(1, heard.size)

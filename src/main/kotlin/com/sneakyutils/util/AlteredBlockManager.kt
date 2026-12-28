@@ -5,6 +5,7 @@ import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.gson.JsonSyntaxException
 import com.sneakyutils.SneakyUtils
+import com.sneakyutils.signals.Blasts
 import io.papermc.paper.block.TileStateInventoryHolder
 import io.papermc.paper.registry.RegistryAccess
 import io.papermc.paper.registry.RegistryKey
@@ -92,6 +93,9 @@ class AlteredBlockManager(private val plugin: JavaPlugin) {
     /** Tracked blocks by cause: each block with at least one active change carrying that cause. */
     private val blocksByCause: MutableMap<String, MutableSet<Block>> = HashMap()
     private val logger: Logger = plugin.logger
+
+    /** Told of blocks removed as damage ([com.sneakyutils.signals.BlocksDamagedEvent]). */
+    internal var blasts: Blasts? = null
 
     /** Live bulk changes ([bulk]) and the shared queue that writes and restores them. */
     private val bulks = BulkChanges(this, plugin)
@@ -310,6 +314,9 @@ class AlteredBlockManager(private val plugin: JavaPlugin) {
             block.setBlockData(newData, applyPhysics)
             val change = Change(internalName, block, fromData, fromState, causes.toSet())
             addChange(change, takesInventory = tookItems, appliedRecordId = recordId)
+            if (newData.material.isAir && !fromData.material.isAir && causes.any { it in DAMAGE }) {
+                blasts?.damaged(internalName, block, AlteredBlockCauses.EXPLOSION in causes)
+            }
             change
         }
     }
@@ -1110,6 +1117,9 @@ class AlteredBlockManager(private val plugin: JavaPlugin) {
 
     companion object {
         private val COMPONENT_JSON = GsonComponentSerializer.gson()
+
+        /** Every cause that is damage. */
+        private val DAMAGE = AlteredBlockCauses.matching(setOf(AlteredBlockCauses.DAMAGE))
 
         /** Format of the chunk records this build writes. */
         private const val RECORD_FORMAT = 1

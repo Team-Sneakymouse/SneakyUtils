@@ -1,0 +1,21 @@
+# Blasts: hearing explosions
+
+Most explosions in our plugins break no blocks, and Paper only has an event for the ones that do. `BlastEvent` is heard
+for all of them (Rob, 2026-12-28: explosions destroy theme park rides).
+
+```kotlin
+// a plugin whose things can be blown up
+@EventHandler
+fun onBlast(e: BlastEvent) { /* e.location, e.radius, e.by */ }
+
+// a plugin whose explosion is only sounds, particles and its own damage: once per explosion
+BlastEvent.fire(at, radius, player)
+```
+
+- **By itself:** TNT, creepers, fireballs and every `World.createExplosion`, with or without broken blocks. The radius is
+  always `SERVER_RADIUS`, because the server doesn't tell the explosion's power. Call `fire` too for a much bigger one.
+- **Never:** fireworks, wind charges and wind bursts, and explosions another plugin cancelled.
+- It comes a tick after the server's explosion, and at once from `fire`. The same explosion can be heard twice.
+- `BlocksDamagedEvent` has the blocks that `AlteredBlockManager.apply` removed as `damage` or `explosion`, one event per
+  tick and name. Bulk changes (`bulk`) aren't in it.
+- A plugin that may run with an older SneakyUtils catches `LinkageError` around `fire`.

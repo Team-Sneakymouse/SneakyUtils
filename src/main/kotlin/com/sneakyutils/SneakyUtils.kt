@@ -7,6 +7,7 @@ import com.sneakyutils.paystubs.PaystubDays
 import com.sneakyutils.secrets.SecretService
 import com.sneakyutils.secrets.Secrets
 import com.sneakyutils.secrets.SecretsCommand
+import com.sneakyutils.signals.Blasts
 import com.sneakyutils.targets.VirtualTargets
 import com.sneakyutils.targets.VirtualTargetsListener
 import com.sneakyutils.tracking.TrackedThings
@@ -149,6 +150,10 @@ open class SneakyUtils : JavaPlugin() {
         enabledOnce = true
         alteredBlockManager = AlteredBlockManager(this)
         server.pluginManager.registerEvents(AlteredBlockListener(), this)
+        Blasts(this).let {
+            alteredBlockManager?.blasts = it
+            server.pluginManager.registerEvents(it, this)
+        }
         // Chunks loaded before this plugin enabled (spawn chunks) fired no ChunkLoadEvent for it.
         alteredBlockManager?.restoreLoadedChunks()
         playerConcealment = PlayerConcealment(this).also { it.start() }

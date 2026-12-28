@@ -21,6 +21,7 @@ This is a live Paper plugin (not a compile-only library). Install the JAR on the
 - `Toasts.show(player, title, icon, itemModel)` — a toast in the corner of one player's screen (MagicSpells' `toast` effect), through a hidden advancement made once per distinct title and icon and saved by Bukkit, so keep titles to a small fixed set
 - `FontAnimations.play(player, font, durationTicks[, part, startFrame, interval, delay])` — a flipbook of a resource-pack font's glyphs on one player's subtitle, title or action bar (MagicSpells' `fontanimation` effect, same frame numbering: frame 10 is `\uE010`); one per player and part, a new one replaces the old
 - `Waypoints.guide(player, location, path)` — point a player at a place with the server's `findlocation` waypoint; the commands (run as the player) are `waypoints.commands` in SneakyUtils' config
+- `Plugins.whenEnabled(owner, pluginName, action)` — runs `action` once another plugin is enabled, at once or when it enables later, and never without it; for plugins declared with `load: OMIT` (see [Other plugins without a load order](#other-plugins-without-a-load-order))
 - `PlaceholderUtil` — optional PlaceholderAPI `setPlaceholders` for consumers that already depend on SneakyUtils (no local PAPI compile dependency required for expansion alone)
 - `DisplayOnlyInventoryHolder` — marker for display-only GUI inventory holders; whole-inventory scans on open (SneakyItems updater, expiration) skip them; the owning plugin must keep real items out of the slots. `DisplayOnlyInventoryHolder.isDisplayOnly(inventory)` checks it
 - `ToastUtil.show(player, icon, title[, frame])` — an advancement toast for one player without a real advancement (nothing shows in their advancement screen or is saved). Server thread; uses the server's classes by reflection and returns false (warning logged once) when they don't match
@@ -60,6 +61,26 @@ dependencies {
 Ensure `SneakyUtils` is installed and loads before plugins that call `SneakyUtils.getAlteredBlockManager()` or `SneakyUtils.getTriggers()`.
 
 SneakyUtils optionally depends on SneakyDiagnostics (`load: BEFORE`, not required) to time triggers during captures; the API is compile-only and never bundled.
+
+### Other plugins without a load order
+
+A plugin that uses another one only while the server runs declares it with `load: OMIT`, `required: false` and
+`join-classpath: true`. Paper then promises no order, so a check in `onEnable` can come too early. Use `Plugins.whenEnabled`
+for what has to be set up once, such as listening to the other plugin's events:
+
+```java
+// public static void whenEnabled(Plugin owner, String pluginName, Runnable action)
+Plugins.whenEnabled(this, "SneakyNPCs", () -> ShopHook.start(this));
+```
+
+- It runs at once when the plugin is enabled already, else right after it enables. Without the plugin it never runs.
+- Call it from `onEnable` or later, on the server thread. It is forgotten when `owner` is disabled.
+- It runs **once per call**, also when the other plugin is disabled and enabled again. Paper closes a plugin's jar on
+  disable, and a second run would register everything twice; restart the server instead. Code that calls the other plugin
+  later still checks `isPluginEnabled` when it does.
+- Keep everything that names the other plugin's classes in a class of its own (`ShopHook` here) and let the action only call
+  it. That class is then loaded only when the other plugin is there.
+- An action that throws is logged under `owner` and doesn't stop it from enabling.
 
 ### Platform-free helpers (`sneakyutils-common`)
 

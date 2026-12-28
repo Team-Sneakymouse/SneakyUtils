@@ -22,6 +22,7 @@ This is a live Paper plugin (not a compile-only library). Install the JAR on the
 - `FontAnimations.play(player, font, durationTicks[, part, startFrame, interval, delay])` — a flipbook of a resource-pack font's glyphs on one player's subtitle, title or action bar (MagicSpells' `fontanimation` effect, same frame numbering: frame 10 is `\uE010`); one per player and part, a new one replaces the old
 - `Waypoints.guide(player, location, path)` — point a player at a place with the server's `findlocation` waypoint; the commands (run as the player) are `waypoints.commands` in SneakyUtils' config
 - `Plugins.whenEnabled(owner, pluginName, action)` — runs `action` once another plugin is enabled, at once or when it enables later, and never without it; for plugins declared with `load: OMIT` (see [Other plugins without a load order](#other-plugins-without-a-load-order))
+- `ExecutorCommand.register(plugin, name, aliases, permission, description, usage, executor, completer)` — a command registered from code that behaves like one from `plugin.yml`, for a Paper plugin with `CommandExecutor` handlers (see [Commands in a Paper plugin](#commands-in-a-paper-plugin))
 - `PlaceholderUtil` — optional PlaceholderAPI `setPlaceholders` for consumers that already depend on SneakyUtils (no local PAPI compile dependency required for expansion alone)
 - `DisplayOnlyInventoryHolder` — marker for display-only GUI inventory holders; whole-inventory scans on open (SneakyItems updater, expiration) skip them; the owning plugin must keep real items out of the slots. `DisplayOnlyInventoryHolder.isDisplayOnly(inventory)` checks it
 - `ToastUtil.show(player, icon, title[, frame])` — an advancement toast for one player without a real advancement (nothing shows in their advancement screen or is saved). Server thread; uses the server's classes by reflection and returns false (warning logged once) when they don't match
@@ -81,6 +82,24 @@ Plugins.whenEnabled(this, "SneakyNPCs", () -> ShopHook.start(this));
 - Keep everything that names the other plugin's classes in a class of its own (`ShopHook` here) and let the action only call
   it. That class is then loaded only when the other plugin is there.
 - An action that throws is logged under `owner` and doesn't stop it from enabling.
+
+### Commands in a Paper plugin
+
+Paper ignores `commands:` in a `paper-plugin.yml`, and `getCommand(...)` throws there. A plugin whose handlers are
+`CommandExecutor`s registers them with `ExecutorCommand`; names, permission, usage and tab completion then work as they did
+in `plugin.yml`:
+
+```java
+// first thing in onEnable
+ExecutorCommand.register(this, "shop", List.of("store"), "shops.admin", "Opens the shop", "/<command> <open|close>",
+    new ShopCommand(this), null);
+```
+
+- The permission is `null` for everyone and `"a;b"` when either is enough. A usage of `""` shows nothing.
+- The last argument is a separate `TabCompleter`. With `null` the executor is asked if it is one, then player names are
+  suggested.
+- One call per command. The first to register a label or alias keeps it; a second call doesn't replace a handler.
+- `Bukkit.getPluginCommand` doesn't find these commands; `Bukkit.getCommandMap().getCommand` does.
 
 ### Platform-free helpers (`sneakyutils-common`)
 

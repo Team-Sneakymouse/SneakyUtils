@@ -47,7 +47,7 @@ class ExecutorCommandTest {
     }
 
     private fun register(
-        executor: CommandExecutor?, completer: TabCompleter? = null, permission: String? = null, usage: String = "",
+        executor: CommandExecutor, completer: TabCompleter? = null, permission: String? = null, usage: String = "",
     ) = ExecutorCommand.register(owner, "shop", listOf("store"), permission, "Shops", usage, executor, completer)
 
     private fun command(label: String = "shop") = server.commandMap.getCommand(label)!!
@@ -100,7 +100,7 @@ class ExecutorCommandTest {
     }
 
     @Test
-    fun theFirstToRegisterALabelKeepsIt() {
+    fun theFirstToRegisterANameKeepsIt() {
         register(Handler())
         register({ _, _, _, _ -> error("the second one") })
         command().execute(player, "shop", emptyArray())
@@ -118,6 +118,10 @@ class ExecutorCommandTest {
 
     @Test
     fun aHandlerThatDoesNotExistYetIsRefusedAtOnce() {
-        assertThrows(NullPointerException::class.java) { register(null) }
+        assertThrows(NullPointerException::class.java) { register(notYet()) }
     }
+
+    /** What a Java caller passes when its field isn't set yet. */
+    @Suppress("UNCHECKED_CAST")
+    private fun <T> notYet(): T = null as T
 }

@@ -85,7 +85,7 @@ Plugins.whenEnabled(this, "SneakyNPCs", () -> ShopHook.start(this));
 
 ### Commands in a Paper plugin
 
-Paper ignores `commands:` in a `paper-plugin.yml`, and `getCommand(...)` throws there. A plugin whose handlers are
+Paper ignores `commands:` in a `paper-plugin.yml`, and `getCommand(...)` throws during `onEnable` and finds nothing later. A plugin whose handlers are
 `CommandExecutor`s registers them with `ExecutorCommand`; names, permission, usage and tab completion then work as they did
 in `plugin.yml`:
 
@@ -98,7 +98,12 @@ ExecutorCommand.register(this, "shop", List.of("store"), "shops.admin", "Opens t
 - The permission is `null` for everyone and `"a;b"` when either is enough. A usage of `""` shows nothing.
 - The last argument is a separate `TabCompleter`. With `null` the executor is asked if it is one, then player names are
   suggested.
-- One call per command. The first to register a label or alias keeps it; a second call doesn't replace a handler.
+- One call per command, in the order of the old `plugin.yml`. The first command keeps its name; an alias goes to a later
+  command that has it as its name. A second call for the same name doesn't replace the handler, except behind
+  `plugin:name`.
+- A handler that `onEnable` creates later goes in as a lambda that looks it up. If it completes too, pass a second lambda
+  as the completer.
+- Permission, description and usage are three strings in a row, and nothing notices when two are swapped.
 - `Bukkit.getPluginCommand` doesn't find these commands; `Bukkit.getCommandMap().getCommand` does.
 
 ### Platform-free helpers (`sneakyutils-common`)

@@ -59,9 +59,10 @@ class BlastsTest {
 
     private val at get() = Location(world, 10.5, 5.0, 10.5)
 
-    /** What the server sends out first for any explosion. */
+    /** What the server sends out first for any explosion: at the corner of the block it's in, never the exact spot. */
     private fun boom(where: Location, by: Entity? = null) {
-        server.pluginManager.callEvent(GenericGameEvent(GameEvent.EXPLODE, where, by, 16, false))
+        val corner = Location(where.world, where.blockX.toDouble(), where.blockY.toDouble(), where.blockZ.toDouble())
+        server.pluginManager.callEvent(GenericGameEvent(GameEvent.EXPLODE, corner, by, 16, false))
     }
 
     private fun blockExplodes(result: ExplosionResult, cancelled: Boolean = false) =
@@ -112,7 +113,7 @@ class BlastsTest {
 
     @Test
     fun aFireworkIsNoExplosion() {
-        val rocket = world.spawn(at, Firework::class.java)
+        val rocket = world.spawn(Location(world, 10.3, 5.7, -10.2), Firework::class.java)
         server.pluginManager.callEvent(FireworkExplodeEvent(rocket))
         boom(rocket.location)
         boom(at.add(3.0, 0.0, 0.0))

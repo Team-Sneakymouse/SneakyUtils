@@ -15,6 +15,7 @@ BlastEvent.fire(at, radius, player)
 - **By itself:** TNT, creepers, fireballs and every `World.createExplosion`, with or without broken blocks. The radius is
   always `SERVER_RADIUS`, because the server doesn't tell the explosion's power. Call `fire` too for a much bigger one.
 - **Never:** fireworks, wind charges and wind bursts, and explosions another plugin cancelled.
+- The location of a server's explosion is the middle of its block; the server doesn't tell the exact spot.
 - It comes a tick after the server's explosion, and at once from `fire`. The same explosion can be heard twice.
 - `BlocksDamagedEvent` has the blocks that `AlteredBlockManager.apply` removed as `damage`, `explosion` or `fire`: one
   event per tick and name, with explosions in one of their own. Bulk changes (`bulk`) aren't in it.

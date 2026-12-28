@@ -1,6 +1,7 @@
 package com.sneakyutils
 
 import com.sneakyutils.boards.Boards
+import com.sneakyutils.commands.ReplacedCommands
 import com.sneakyutils.integration.Probe
 import com.sneakyutils.paystubs.PaystubDays
 import com.sneakyutils.secrets.SecretService
@@ -108,6 +109,9 @@ open class SneakyUtils : JavaPlugin() {
     /** One paystub a day ([com.sneakyutils.paystubs.Paystubs], `docs/paystubs.md`). */
     private var paystubDays: PaystubDays? = null
 
+    /** CMI commands with our own version (`docs/replaced-commands.md`). */
+    private val replacedCommands by lazy { ReplacedCommands(this) }
+
     override fun onLoad() {
         instance = this
         // Registered once, here: Paper refuses lifecycle handlers after the first enable. The command reads the
@@ -115,6 +119,7 @@ open class SneakyUtils : JavaPlugin() {
         lifecycleManager.registerEventHandler(LifecycleEvents.COMMANDS) { event ->
             event.registrar().register(TriggersCommand { triggers }.create(), "Trigger service stats and profiling")
             event.registrar().register(SecretsCommand { secretService }.create(), "Infisical secrets status and refresh")
+            replacedCommands.register(event.registrar())
         }
     }
 
@@ -151,6 +156,7 @@ open class SneakyUtils : JavaPlugin() {
         secretService = SecretService(this).also { it.start() }
         paystubDays = PaystubDays(this).also { it.start() }
         server.pluginManager.registerEvents(VirtualTargetsListener(), this)
+        replacedCommands.start()
         probe.hook()
         logger.info("SneakyUtils enabled.")
     }

@@ -22,7 +22,8 @@ object Handouts {
     fun interface Bag {
         /**
          * Puts as much of [stack] in [player]'s bag as they want collected and it has room for, and returns how many
-         * went in. Doesn't change [stack].
+         * went in. Doesn't change [stack]. Throws only with nothing stored: the whole stack is then handed over
+         * another way, so whatever had gone in would be there twice.
          */
         fun store(player: Player, stack: ItemStack): Int
     }

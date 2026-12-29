@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
-import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito
 
 class HandoutsTest {
@@ -33,25 +32,26 @@ class HandoutsTest {
         Mockito.`when`(s.clone()).thenAnswer { stack(amount) }
     }
 
-    private val world = Mockito.mock(World::class.java).also { w ->
-        Mockito.`when`(w.dropItem(any(Location::class.java) ?: Location(null, 0.0, 0.0, 0.0), any(ItemStack::class.java) ?: stack(1))).thenAnswer {
-            dropped += it.getArgument<ItemStack>(1).amount
-            null
-        }
+    private val world = Mockito.mock(World::class.java) { call ->
+        if (call.method.name == "dropItem") dropped += call.getArgument<ItemStack>(1).amount
+        Mockito.RETURNS_DEFAULTS.answer(call)
     }
     private val at = Location(world, 0.0, 0.0, 0.0)
 
-    private val player = Mockito.mock(Player::class.java).also { p ->
-        val inventory = Mockito.mock(PlayerInventory::class.java)
-        Mockito.`when`(p.inventory).thenReturn(inventory)
-        Mockito.`when`(p.location).thenReturn(at)
-        Mockito.`when`(inventory.addItem(any(ItemStack::class.java))).thenAnswer {
-            val s = it.getArgument<ItemStack>(0)
+    private val inventory = Mockito.mock(PlayerInventory::class.java) { call ->
+        if (call.method.name != "addItem") Mockito.RETURNS_DEFAULTS.answer(call)
+        else {
+            val s = call.getArgument<ItemStack>(0)
             val n = minOf(pocketRoom, s.amount)
             pocketRoom -= n
             pocketed += n
-            if (n == s.amount) HashMap() else hashMapOf(0 to stack(s.amount - n))
+            if (n == s.amount) HashMap<Int, ItemStack>() else hashMapOf(0 to stack(s.amount - n))
         }
+    }
+
+    private val player = Mockito.mock(Player::class.java).also { p ->
+        Mockito.`when`(p.inventory).thenReturn(inventory)
+        Mockito.`when`(p.location).thenReturn(at)
     }
 
     @AfterEach

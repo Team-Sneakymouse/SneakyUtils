@@ -51,6 +51,8 @@ dependencies {
     compileOnly("me.clip:placeholderapi:2.11.5")
     // PlayerConcealment's packet handler; the server provides Netty.
     compileOnly("io.netty:netty-transport:4.2.15.Final")
+    // Paper 26.4's own (SilentSounds): not there on 26.2
+    compileOnly("ca.spottedleaf.leafpile:converter:1.3.3") { isTransitive = false }
     // Optional: trigger timing during SneakyDiagnostics captures (integration/Probe.java). Never bundled.
     compileOnly("io.github.team-sneakymouse:SneakyDiagnostics-API:2026.10.30-3b422b67e32e")
     implementation("org.jetbrains.kotlin:kotlin-stdlib:2.3.21")

@@ -82,10 +82,17 @@ object ToastUtil {
             MethodType.methodType(component, Component::class.java)
         )
         private val newBuilder = l.findStatic(builder, "advancement", MethodType.methodType(builder))
-        private val display = l.findVirtual(
-            builder, "display",
-            MethodType.methodType(builder, asTemplate.type().returnType(), component, component, identifier, type, bool, bool, bool)
-        )
+        /** 26.4: the packet carries where each advancement is drawn, and only a root's display has a background. */
+        private val positioned: MethodHandle? = runCatching { Class.forName(packet.name + "\$PositionedAdvancement") }.getOrNull()?.let {
+            l.findConstructor(it, MethodType.methodType(void, holder, Float::class.javaPrimitiveType, Float::class.javaPrimitiveType))
+        }
+        private val display: MethodHandle = asTemplate.type().returnType().let { icon ->
+            if (positioned != null) l.findVirtual(builder, "display", MethodType.methodType(builder, icon, component, component, type, bool, bool, bool))
+            else MethodHandles.insertArguments(
+                l.findVirtual(builder, "display", MethodType.methodType(builder, icon, component, component, identifier, type, bool, bool, bool)),
+                4, null as Any?,
+            )
+        }
         private val addCriterion = l.findVirtual(builder, "addCriterion", MethodType.methodType(builder, String::class.java, criterion))
         private val build = l.findVirtual(builder, "build", MethodType.methodType(holder, identifier))
         private val newCriterion = l.findConstructor(
@@ -98,7 +105,7 @@ object ToastUtil {
         private val grant = l.findVirtual(progress, "grantProgress", MethodType.methodType(bool, String::class.java))
         private val newRequirements = l.findConstructor(requirements, MethodType.methodType(void, List::class.java))
         private val newPacket = l.findConstructor(
-            packet, MethodType.methodType(void, bool, Collection::class.java, Set::class.java, Map::class.java, bool)
+            packet, MethodType.methodType(void, bool, if (positioned != null) List::class.java else Collection::class.java, Set::class.java, Map::class.java, bool)
         )
         private val getHandle = l.findVirtual(
             Class.forName("org.bukkit.craftbukkit.entity.CraftPlayer"), "getHandle",
@@ -115,7 +122,7 @@ object ToastUtil {
         fun send(player: Player, icon: ItemStack, title: Component, frame: AdvancementDisplay.Frame) {
             var b = newBuilder.invokeWithArguments()
             b = display.invokeWithArguments(
-                b, asTemplate.invokeWithArguments(icon), asVanilla.invokeWithArguments(title), empty, null,
+                b, asTemplate.invokeWithArguments(icon), asVanilla.invokeWithArguments(title), empty,
                 types[frame.name] ?: types.getValue("TASK"), true, false, true
             )
             val trigger = newCriterion.invokeWithArguments(newImpossible.invokeWithArguments(), newImpossibleInstance.invokeWithArguments())
@@ -131,8 +138,8 @@ object ToastUtil {
 
             val conn = connection.get(getHandle.invokeWithArguments(player))
             // showAdvancements (the last argument) must be true, or the client shows no toast.
-            sendPacket.invokeWithArguments(conn, newPacket.invokeWithArguments(false, setOf(advancement), emptySet<Any>(), mapOf(key to done), true))
-            sendPacket.invokeWithArguments(conn, newPacket.invokeWithArguments(false, emptySet<Any>(), setOf(key), emptyMap<Any, Any>(), true))
+            sendPacket.invokeWithArguments(conn, newPacket.invokeWithArguments(false, listOf(positioned?.invokeWithArguments(advancement, 0f, 0f) ?: advancement), emptySet<Any>(), mapOf(key to done), true))
+            sendPacket.invokeWithArguments(conn, newPacket.invokeWithArguments(false, emptyList<Any>(), setOf(key), emptyMap<Any, Any>(), true))
         }
     }
 

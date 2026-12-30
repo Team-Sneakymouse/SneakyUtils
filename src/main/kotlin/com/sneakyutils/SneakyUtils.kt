@@ -3,6 +3,7 @@ package com.sneakyutils
 import com.sneakyutils.boards.Boards
 import com.sneakyutils.commands.ReplacedCommands
 import com.sneakyutils.integration.Probe
+import com.sneakyutils.items.SilentSounds
 import com.sneakyutils.network.NetworkKicks
 import com.sneakyutils.paystubs.PaystubDays
 import com.sneakyutils.secrets.SecretService
@@ -21,6 +22,7 @@ import com.sneakyutils.util.AlteredBlockManager
 import com.sneakyutils.util.FarPlayers
 import com.sneakyutils.util.PlayerCheckCache
 import com.sneakyutils.util.PlayerConcealment
+import com.sneakyutils.util.SoundUtil
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents
 import org.bukkit.entity.Player
 import org.bukkit.plugin.java.JavaPlugin
@@ -138,6 +140,7 @@ open class SneakyUtils : JavaPlugin() {
 
     override fun onLoad() {
         instance = this
+        if (SoundUtil.resolve("minecraft:intentionally_empty") == null) SilentSounds.install(logger) // 26.4
         // Registered once, here: Paper refuses lifecycle handlers after the first enable. The command reads the
         // running service on each use and answers "not running" while SneakyUtils is off.
         lifecycleManager.registerEventHandler(LifecycleEvents.COMMANDS) { event ->

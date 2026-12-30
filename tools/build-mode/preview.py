@@ -172,6 +172,31 @@ class Title:
             x += self.advance(c)
 
 
+def titles(pack, jar, folder, out):
+    """Draws the titles the plugin really sends (written by BuildMenuPartsTest) as the client does: letter by letter."""
+    t = Title(pack, jar)
+    spaces = {c: a for p in t.providers("window") if p["type"] == "space" for c, a in p["advances"].items()}
+    for file in sorted(Path(folder).glob("*.json")):
+        t.start()
+        pen = 8
+        for part in json.loads(file.read_text(encoding="utf-8"))["extra"]:
+            font, color = part["font"].split("/")[-1], part["color"] if part.get("color") else "#404040"
+            color = WHITE if color == "white" else tuple(bytes.fromhex(color[1:]))
+            for c in part["text"]:
+                if font != "window":
+                    t.letters(pen, int(font.removeprefix("text_")), c, color)
+                    assert any(c in "".join(p.get("chars", [])) or c in p.get("advances", {}) for p in t.providers(font)), (font, c)
+                    pen += t.advance(c)
+                elif c in spaces:
+                    pen += spaces[c]
+                else:
+                    assert color == WHITE, "a tinted picture"
+                    t.glyph(ord(c), pen)
+                    pen += Image.open(t.base / "textures" / t.glyphs[c][0].removeprefix("lom:")).convert("RGBA").getchannel("A").getbbox()[2] + 1
+        Path(out).mkdir(parents=True, exist_ok=True)
+        t.im.save(Path(out) / f"title-{file.stem}.png")
+
+
 NAMES = {"default": "Every block", "brickton": "Brickton", "brightvale": "Brightvale", "darkvale": "Darkvale", "dwarven": "Dwarven District", "goattown": "Goat Town",
          "grove": "The Grove", "moonbay": "Moonbay", "royal": "Royal", "slums": "The Slums", "southshire": "Southshire", "sticky": "Sticky District"}
 CARD_NAMES = {**NAMES, "here": "Where I am", "dwarven": "Dwarven", "sticky": "Sticky"}
@@ -201,8 +226,8 @@ def window(t, blocks, theme, tab, title, items, page=(1, 1), search=None, stars=
     if page[1] > 1:
         s = f"{page[0]}/{page[1]}"
         t.text(167 - t.wide(s), 5, s, dull)
-    t.text(116, 23, search or "Search", WHITE if search else dull)
-    t.text(61, 113, "Districts", pale)
+    t.text(119, 23, search or "Search", WHITE if search else dull)
+    t.text(64, 113, "Districts", pale)
     s = "Press F to open this menu"
     t.text(88 - t.wide(s) // 2, 129, s, dull)
     for i, b in enumerate(items):
@@ -271,4 +296,7 @@ def main(pack, jar, rules, out):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:5])
+    if sys.argv[1] == "--titles":
+        titles(*sys.argv[2:6])
+    else:
+        main(*sys.argv[1:5])

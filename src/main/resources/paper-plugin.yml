@@ -31,6 +31,21 @@ permissions:
   sneakyutils.command.heal.others:
     description: Heal someone else (/heal <player>). cmi.command.heal with cmi.command.heal.others works too, unless this is set to false.
     default: op
+  sneakyutils.command.gmc:
+    description: Build Mode for yourself (/gmc). cmi.command.gm with cmi.command.gm.creative works too, unless this is set to false.
+    default: op
+  sneakyutils.command.gmc.others:
+    description: Build Mode for someone else (/gmc <player>). The same CMI permissions with cmi.command.gm.others work too, unless this is set to false.
+    default: op
+  sneakyutils.command.gms:
+    description: Leave Build Mode or go back to survival (/gms). cmi.command.gm with cmi.command.gm.survival works too, unless this is set to false.
+    default: op
+  sneakyutils.command.gms.others:
+    description: The same for someone else (/gms <player>). The same CMI permissions with cmi.command.gm.others work too, unless this is set to false.
+    default: op
+  sneakyutils.build.everyblock:
+    description: Take every block in Build Mode, not only those of the district. Whoever has CMI's /gmc has it too, unless this is set to false.
+    default: op
   sneakyutils.danger.bypass:
     description: Do what otherwise needs Danger Mode (shoot guns, throw dynamite) without being in it. Not given to operators.
     default: false

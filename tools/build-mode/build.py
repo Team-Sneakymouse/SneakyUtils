@@ -8,6 +8,7 @@ of the district's own blocks and carries its crest (crests/, from lom-knowledge 
 
 Fonts: `lom:build/window` has the pictures and the characters that move the pen (E100.. right, E120.. left), and
 `lom:build/text_<top>` the client's own letters with their top at GUI pixel <top>. The characters must match BuildSheet.kt.
+It also writes src/main/kotlin/com/sneakyutils/build/BuildThemes.kt: the text colours and the letters' widths.
 """
 import io
 import json
@@ -22,7 +23,7 @@ HERE = Path(__file__).resolve().parent
 W, H = 176, 222                     # the window
 UP, SIDE, DOWN = 20, 12, 12         # how far the picture reaches past it (a font picture is 256 px at most)
 WALL = 12                           # the frame's blocks outside the window
-TEXT_TOPS = [5, 23, 129] + [23 + 18 * r for r in range(1, 6)]
+TEXT_TOPS = [5, 6, 23, 129] + [23 + 18 * r for r in range(1, 6)]
 
 
 def rgb(h):
@@ -542,11 +543,46 @@ def main(pack, jar):
         im.quantize(255, method=Image.Quantize.FASTOCTREE).save(pictures / f"{name}.png", optimize=True) if im.height > 200 else im.save(pictures / f"{name}.png", optimize=True)
         providers.append({"type": "bitmap", "file": f"lom:font/build/{name}.png", "ascent": 13 - top, "height": im.height, "chars": [chr(code)]})
     write(fonts / "window.json", providers)
+    kotlin(art)
     letters = json.loads(art.zip.read("assets/minecraft/font/include/default.json"))["providers"]
     for top in TEXT_TOPS:
         # the client's letters: a glyph's top is 13 - ascent, and accents reach 3 px higher
         write(fonts / f"text_{top}.json", [{"type": "space", "advances": {" ": 4, "\u200c": 0}}] + [
             {**p, "ascent": p["ascent"] + 6 - top} for p in letters if p["type"] == "bitmap" and p["ascent"] + 6 - top <= p.get("height", 8)])
+
+
+def kotlin(art):
+    ascii = Image.open(io.BytesIO(art.zip.read("assets/minecraft/textures/font/ascii.png"))).convert("RGBA").getchannel("A")
+    widths = "".join(str(ascii.crop((c % 16 * 8, c // 16 * 8, c % 16 * 8 + 8, c // 16 * 8 + 8)).getbbox()[2]) for c in range(33, 127))
+    white = (255, 255, 255)
+    color = lambda c: "0x%02X%02X%02X" % tuple(c[:3])
+    lines = []
+    for n, (name, t) in enumerate(THEMES.items()):
+        light, ground = rgb(t["trim"][1]), rgb(t["ground"])
+        lines.append(f'        BuildTheme("{name}", {n}, {color(light)}, {color(mix(light, white, 0.55))}, {color(mix(ground, white, 0.6))}),')
+    (HERE.parent.parent / "src/main/kotlin/com/sneakyutils/build/BuildThemes.kt").write_text(f"""package com.sneakyutils.build
+
+/** How the menu looks in one district: its pictures ([index]) and the colours of the text on them. */
+internal data class BuildTheme(val id: String, val index: Int, val heading: Int, val label: Int, val dull: Int)
+
+/** Written by tools/build-mode/build.py. Don't edit. */
+internal object BuildThemes {{
+    private val ALL = listOf(
+{chr(10).join(lines)}
+    )
+
+    /** Outside the districts. */
+    val DEFAULT = ALL[0]
+
+    fun of(district: String?): BuildTheme = ALL.find {{ it.id == district }} ?: DEFAULT
+
+    /** The cards of the district screen: the left column from the top, then the right one. The first is "where I am". */
+    val CARDS = listOf({", ".join(f'"{c}"' for c in CARDS)})
+
+    /** How many pixels wide the client's letters `!` to `~` are. */
+    const val WIDTHS = "{widths}"
+}}
+""", encoding="utf-8", newline="\n")
 
 
 def write(to, providers):

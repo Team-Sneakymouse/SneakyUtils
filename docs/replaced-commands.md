@@ -5,6 +5,8 @@ We are replacing CMI commands with our own, one at a time (Rob, 2026-12-28). The
 | Command | Replaces | Class |
 |---|---|---|
 | `/heal [player]` | `/cmi heal` | `HealCommand`, `Healing` |
+| `/gmc [player]` | `/cmi gm creative` | `GmcCommand`, `com.sneakyutils.build` ([build-mode.md](build-mode.md)) |
+| `/gms [player]` | `/cmi gm survival` | `GmsCommand` |
 
 ## How the plain command becomes ours
 

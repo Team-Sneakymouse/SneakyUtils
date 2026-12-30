@@ -37,7 +37,7 @@ internal class BuildSheet(private val theme: BuildTheme) {
     /** The window with a card for every district. */
     fun districts() = glyph(0xE00F, -SIDE, WIDTH)
 
-    fun tab(tab: BuildTab) = themed(1 + tab.ordinal, 5 + 18 * tab.ordinal, 22)
+    fun tab(tab: BuildTab) = themed(1 + tab.ordinal, 5 + 18 * tab.ordinal, 20)
 
     fun left() = themed(6, 7, 18)
 
@@ -59,9 +59,9 @@ internal class BuildSheet(private val theme: BuildTheme) {
         if (right.isNotEmpty()) text(167 - wide(right), 5, right, theme.dull)
     }
 
-    fun search(query: String?) = text(119, 23, cut(query ?: "Search", 47), if (query == null) theme.dull else 0xFFFFFF)
+    fun search(query: String?) = text(116, 23, cut(query ?: "Search", 50), if (query == null) theme.dull else 0xFFFFFF)
 
-    fun districtsLabel() = text(64, 113, "Districts", theme.label)
+    fun districtsLabel() = text(61, 113, "Districts", theme.label)
 
     fun cardLabel(n: Int, name: String, color: Int) = text(cardX(n) + 22, 23 + 18 * (n % 6), cut(name, 56), color)
 
@@ -103,7 +103,7 @@ internal class BuildSheet(private val theme: BuildTheme) {
 internal enum class BuildTab(val label: String, val says: String) {
     DISTRICT("This district", "The blocks this district is built of"),
     PIECES("Every district", "Workbenches, redstone and other pieces for every district"),
-    FAVOURITES("Favourites", "Right click a block to put it here"),
+    FAVOURITES("Favourites", "\uE001 a block: Put it here"),
     RECENT("Last used", "The blocks you took last"),
     EVERYTHING("Every block", "All blocks there are"),
 }

@@ -73,6 +73,7 @@ internal class BuildMode(private val plugin: Plugin, menu: ((BuildMode) -> Build
     }
 
     private val builders = HashMap<UUID, Builder>()
+    private val notes = BuildNotesFiles(plugin)
     val menu = menu?.invoke(this) ?: BuildMenu(plugin, this)
 
     /** Who just left the mode in the air, and until which tick a fall doesn't hurt them. */
@@ -89,7 +90,10 @@ internal class BuildMode(private val plugin: Plugin, menu: ((BuildMode) -> Build
 
     fun shutdown() {
         for (id in builders.keys.toList()) plugin.server.getPlayer(id)?.let(::end)
+        notes.shutdown()
     }
+
+    fun saveNotes(player: Player) = notes.save(player.uniqueId)
 
     fun builder(player: Player): Builder? = builders[player.uniqueId]
 
@@ -107,7 +111,10 @@ internal class BuildMode(private val plugin: Plugin, menu: ((BuildMode) -> Build
         if (player.gameMode != GameMode.SURVIVAL) player.gameMode = GameMode.SURVIVAL
         if (player.gameMode != GameMode.SURVIVAL) return false // somebody forbade it
         clear(player)
-        builders[player.uniqueId] = Builder(BuildNotes(BuildNotes.fileOf(plugin.dataFolder.toPath(), player.uniqueId), plugin.logger), player.allowFlight)
+        builders[player.uniqueId] = Builder(
+            notes.of(player.uniqueId) { if (BuildMenu.of(player.openInventory) != null) menu.open(player) }, // the stars are missing
+            player.allowFlight,
+        )
         falling.remove(player.uniqueId)
         fit(player)
         player.fireTicks = 0
@@ -122,7 +129,7 @@ internal class BuildMode(private val plugin: Plugin, menu: ((BuildMode) -> Build
         builder.waiting?.cancel()
         if (BuildMenu.of(player.openInventory) != null) player.closeInventory()
         clear(player)
-        builder.notes.save()
+        saveNotes(player)
         for ((attribute, _) in REACH) player.getAttribute(attribute)?.removeModifier(FURTHER)
         if (!builder.couldFly) {
             player.isFlying = false
@@ -186,7 +193,9 @@ internal class BuildMode(private val plugin: Plugin, menu: ((BuildMode) -> Build
     }
 
     /**
-     * SneakyCharacterManager depends on SneakyUtils, so its event is found by name. It saved the old character with the
+     * By name, as [com.sneakyutils.util.PlayerCheckCache] does it: SneakyCharacterManager is compiled against SneakyUtils, so
+     * with an import neither could be built before the other. Without the event there's a warning, and only the other ends
+     * of the mode take the blocks away. SneakyCharacterManager saved the old character with the
      * blocks from the menu; they go when that character is next put on, which is this same event.
      */
     private fun watchCharacters(scm: Plugin) {
@@ -329,6 +338,7 @@ internal class BuildMode(private val plugin: Plugin, menu: ((BuildMode) -> Build
         val type = event.blockState.type
         val builder = builder(event.player) ?: return
         if (CustomBlocks.isCustom(event.blockState) || BlockUtils.isShulkerBox(type)) return
+        if (event.blockState is Campfire) event.items.removeIf { it.itemStack.type in CAMPFIRE_LOOT }
         val same = event.items.filter { it.itemStack.type == type }
         if (same.sumOf { it.itemStack.amount } <= builder.sameInside) return
         same.lastOrNull()?.let(event.items::remove)
@@ -413,11 +423,13 @@ internal class BuildMode(private val plugin: Plugin, menu: ((BuildMode) -> Build
         event.isCancelled = true
         if (!menu.mayTake(player, item)) return
         val inventory = player.inventory
-        val hand = inventory.heldItemSlot
-        // as in creative: into the hand, unless something of their own is in it
-        val slot = hand.takeIf { isFree(inventory.getItem(it)) || BuildBlocks.isOurs(inventory.getItem(it)) }
-        if (!putInHotbar(player, item, slot)) return
-        (0..8).firstOrNull { inventory.getItem(it)?.let { i -> i.type == item && BuildBlocks.isOurs(i) } == true }?.let { inventory.heldItemSlot = it }
+        fun carried() = (0..8).firstOrNull { slot -> inventory.getItem(slot)?.let { it.type == item && BuildBlocks.isOurs(it) } == true }
+        val slot = carried() ?: run {
+            // as in creative: into the hand, unless something of their own is in it
+            val hand = inventory.heldItemSlot.takeIf { isFree(inventory.getItem(it)) || BuildBlocks.isOurs(inventory.getItem(it)) }
+            if (putInHotbar(player, item, hand)) carried() else null
+        } ?: return
+        inventory.heldItemSlot = slot
         builder.notes.used(item)
     }
 
@@ -451,6 +463,9 @@ internal class BuildMode(private val plugin: Plugin, menu: ((BuildMode) -> Build
         private const val SOFT_LANDING = 400
         private const val OFF_HAND = 40
         private val FURTHER = NamespacedKey("sneakyutils", "build_mode_reach")
+
+        /** What a campfire drops itself; nobody can cook it. */
+        private val CAMPFIRE_LOOT = setOf(Material.CHARCOAL, Material.SOUL_SOIL)
 
         /** What creative adds. */
         private val REACH = listOf(Attribute.BLOCK_INTERACTION_RANGE to 0.5, Attribute.ENTITY_INTERACTION_RANGE to 2.0)

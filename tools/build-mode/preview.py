@@ -57,7 +57,7 @@ class Blocks:
 
     def draw(self, item):
         d = self.json(f"items/{item}")["model"]
-        while "model" not in d or isinstance(d["model"], dict):
+        while d.get("type") != "minecraft:special" and ("model" not in d or isinstance(d["model"], dict)):
             d = d.get("fallback") or d.get("on_false") or d.get("model") or (d.get("models") or d["cases"])[0]
         tint = (118, 168, 74) if d.get("tints") else WHITE
         textures, elements, gui, flat = self.model(d["model"] if d.get("type") != "minecraft:special" else d["base"])
@@ -226,8 +226,8 @@ def window(t, blocks, theme, tab, title, items, page=(1, 1), search=None, stars=
     if page[1] > 1:
         s = f"{page[0]}/{page[1]}"
         t.text(167 - t.wide(s), 5, s, dull)
-    t.text(119, 23, search or "Search", WHITE if search else dull)
-    t.text(64, 113, "Districts", pale)
+    t.text(116, 23, search or "Search", WHITE if search else dull)
+    t.text(61, 113, "Districts", pale)
     s = "Press F to open this menu"
     t.text(88 - t.wide(s) // 2, 129, s, dull)
     for i, b in enumerate(items):
@@ -247,11 +247,10 @@ def cards(t, current):
     for n, name in enumerate(build.CARDS):
         x, _ = build.card_at(n)
         theme = "default" if name == "here" else name
-        t.text(x + 22, 23 + 18 * (n % 6), CARD_NAMES[name], build.mix(build.rgb(build.THEMES[theme]["trim"][1]), WHITE, 0.3)[:3], (10, 8, 8)) if False else \
-            t.letters(x + 22, 23 + 18 * (n % 6), CARD_NAMES[name], build.mix(build.rgb(build.THEMES[theme]["trim"][1]), WHITE, 0.3)[:3])
+        t.letters(x + 22, 23 + 18 * (n % 6), CARD_NAMES[name], build.mix(build.rgb(build.THEMES[theme]["trim"][1]), WHITE, 0.3)[:3])
         if name == current:
             t.glyph(0xE020 + n % 6, x - 1)
-    s = "Click it again to go back"
+    s = "Press F to open this menu"
     t.text(88 - t.wide(s) // 2, 129, s, (170, 160, 150))
     return t.im.copy()
 

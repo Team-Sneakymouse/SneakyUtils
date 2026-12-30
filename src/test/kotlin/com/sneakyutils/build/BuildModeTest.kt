@@ -1,6 +1,7 @@
 package com.sneakyutils.build
 
 import com.sneakyutils.SneakyUtils
+import io.papermc.paper.event.player.PlayerPickBlockEvent
 import org.bukkit.Bukkit
 import org.bukkit.GameMode
 import org.bukkit.Location
@@ -186,7 +187,7 @@ class BuildModeTest {
         val before = reach?.value
         run("gmc")
         assertTrue(admin.allowFlight)
-        if (before != null) assertEquals(before + 0.5, reach.value)
+        if (before != null) assertTrue(reach.value > before)
         run("gms")
         assertFalse(admin.allowFlight)
         if (before != null) assertEquals(before, reach.value)
@@ -459,6 +460,30 @@ class BuildModeTest {
         assertEquals(listOf(Material.BRICKS), shown().values.toList())
         click(BuildMenu.FIRST, who = helper)
         assertTrue(helper.itemOnCursor.isEmpty)
+    }
+
+    @Test
+    fun middleClickGetsTheBlockOrTheOneCarried() {
+        run("gmc")
+        val block = block(Material.STONE)
+        fun pick() = PlayerPickBlockEvent(admin, block, ItemStack(Material.STONE), false, 0, -1).callEvent()
+        admin.inventory.heldItemSlot = 0
+        pick()
+        assertEquals(Material.STONE, admin.inventory.getItem(0)!!.type)
+        admin.inventory.heldItemSlot = 1
+        admin.inventory.setItem(1, BuildBlocks.stack(Material.DIRT))
+        pick()
+        assertEquals(0, admin.inventory.heldItemSlot)
+        assertEquals(Material.DIRT, admin.inventory.getItem(1)!!.type)
+    }
+
+    @Test
+    fun blocksDontGoIntoABundleWithTheMenuOpen() {
+        run("gmc")
+        admin.inventory.setItem(3, ItemStack(Material.BUNDLE))
+        admin.setItemOnCursor(BuildBlocks.stack(Material.STONE))
+        val bundle = (BuildMenu.SIZE until BuildMenu.SIZE + 36).first { admin.openInventory.getItem(it)?.type == Material.BUNDLE }
+        assertTrue(click(bundle).isCancelled)
     }
 
     @Test

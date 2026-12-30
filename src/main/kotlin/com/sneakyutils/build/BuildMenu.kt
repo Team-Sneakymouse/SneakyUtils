@@ -141,7 +141,7 @@ internal class BuildMenu(
         if (look.page < pages - 1) button(RIGHT..RIGHT, "Next page", does = again { look.page++ })
         button(47..50, "Districts", "See what another district is built of") { p, _ -> if (rules != null) soon(p) { openDistricts(p) } }
         button(HELP..HELP, "How it works", *HELP_LINES, does = null)
-        button(BIN..BIN, "Bin", "Click: throw away the block you hold", "Shift click: throw away all Build Mode blocks") { p, click ->
+        button(BIN..BIN, "Bin", "$LEFT_BUTTON Throw away the block you hold", "Shift+$LEFT_BUTTON Throw away all Build Mode blocks") { p, click ->
             if (BuildBlocks.isOurs(p.itemOnCursor)) p.setItemOnCursor(null)
             if (click.isShiftClick) mode.clear(p)
         }
@@ -232,6 +232,7 @@ internal class BuildMenu(
         val builder = mode.builder(player) ?: return
         if (event.click == ClickType.RIGHT) {
             builder.notes.toggle(item)
+            mode.saveNotes(player)
             return soon(player) { open(player) }
         }
         if (!mayTake(player, item)) return
@@ -274,10 +275,15 @@ internal class BuildMenu(
     private fun icon(name: String, vararg lines: String): ItemStack = ItemStack(Material.PAPER).apply {
         editMeta { meta ->
             meta.itemModel = NamespacedKey("lom", "invisible")
-            meta.displayName(plain(name, NamedTextColor.WHITE))
-            meta.lore(lines.map { plain(it, NamedTextColor.GRAY) })
+            meta.displayName(plain(name, NamedTextColor.GREEN))
+            meta.lore(lines.map(::line))
         }
     }
+
+    /** [text] in grey, with the pack's pictures of the mouse buttons in white. */
+    private fun line(text: String): Component =
+        if (text[0] == LEFT_BUTTON || text[0] == RIGHT_BUTTON) plain(text.take(1), NamedTextColor.WHITE).append(plain(text.drop(1), NamedTextColor.GRAY))
+        else plain(text, NamedTextColor.GRAY)
 
     private fun plain(text: String, color: NamedTextColor) = Component.text(text, color).decoration(TextDecoration.ITALIC, false)
 
@@ -296,14 +302,17 @@ internal class BuildMenu(
         const val BIN = 52
         const val LEAVE = 53
 
+        private const val LEFT_BUTTON = '\uE000'
+        private const val RIGHT_BUTTON = '\uE001'
+
         private val HELP_LINES = arrayOf(
-            "Click a block: take it",
-            "Shift click: put it in your hotbar",
-            "1 to 9: put it in that slot",
-            "Right click: favourite",
-            "Middle click in the world: get that block",
-            "Q: throw a Build Mode block away",
-            "Shift and F: swap hands",
+            "$LEFT_BUTTON a block: Take it",
+            "Shift+$LEFT_BUTTON Put it in your hotbar",
+            "1 to 9: Put it in that slot",
+            "$RIGHT_BUTTON a block: Favourite",
+            "Middle mouse button in the world: Get that block",
+            "Q: Throw a Build Mode block away",
+            "Shift+F: Swap hands",
         )
     }
 }

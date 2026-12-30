@@ -16,6 +16,7 @@ import org.bukkit.event.inventory.InventoryClickEvent
 import org.bukkit.event.inventory.InventoryDragEvent
 import org.bukkit.event.inventory.InventoryType
 import org.bukkit.event.inventory.PrepareItemCraftEvent
+import org.bukkit.event.inventory.TradeSelectEvent
 import org.bukkit.event.player.PlayerDropItemEvent
 import org.bukkit.event.player.PlayerInteractAtEntityEvent
 import org.bukkit.event.player.PlayerInteractEntityEvent
@@ -49,13 +50,13 @@ internal class BuildGuard : Listener {
     @EventHandler(priority = EventPriority.LOWEST)
     fun onClick(event: InventoryClickEvent) {
         val top = event.view.topInventory
-        if (BuildMenu.of(event.view) != null) return
         val cursor = event.cursor
         val clicked = event.currentItem
         if ((ours(cursor) && bundle(clicked)) || (ours(clicked) && bundle(cursor))) {
             event.isCancelled = true
             return
         }
+        if (BuildMenu.of(event.view) != null) return // it sees to its own slots
         val foreign = foreign(event.view, event.rawSlot)
         event.isCancelled = when {
             event.action == InventoryAction.MOVE_TO_OTHER_INVENTORY && ours(clicked) && top.type != InventoryType.CRAFTING -> true
@@ -83,6 +84,12 @@ internal class BuildGuard : Listener {
         if (event.player.inventory.storageContents.any(::ours)) event.isCancelled = true
     }
 
+    /** So does choosing a villager's trade. */
+    @EventHandler(priority = EventPriority.LOWEST)
+    fun onTrade(event: TradeSelectEvent) {
+        if (event.whoClicked.inventory.storageContents.any(::ours)) event.isCancelled = true
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST)
     fun onCraft(event: PrepareItemCraftEvent) {
         if (event.inventory.matrix.any(::ours)) event.inventory.result = null
@@ -99,15 +106,18 @@ internal class BuildGuard : Listener {
         if (ours(event.player.inventory.getItem(event.hand))) event.isCancelled = true
     }
 
-    /** Blocks that take what's in the hand: the block is placed against them instead. */
+    /** Blocks that take what's in the hand. While sneaking the game places against them instead, as always. */
     @EventHandler(priority = EventPriority.LOWEST)
     fun onBlock(event: PlayerInteractEvent) {
-        if (event.action != Action.RIGHT_CLICK_BLOCK || !ours(event.item)) return
+        if (event.action != Action.RIGHT_CLICK_BLOCK || event.player.isSneaking || !ours(event.item)) return
         val type = event.clickedBlock?.type ?: return
         if (type in TAKES || type.key.key.endsWith("_shelf") || Tag.CAMPFIRES.isTagged(type)) event.setUseInteractedBlock(Event.Result.DENY)
     }
 
     private companion object {
-        val TAKES = setOf(Material.DECORATED_POT, Material.COMPOSTER, Material.JUKEBOX, Material.LECTERN, Material.CHISELED_BOOKSHELF)
+        val TAKES = setOf(
+            Material.DECORATED_POT, Material.COMPOSTER, Material.JUKEBOX, Material.LECTERN, Material.CHISELED_BOOKSHELF, Material.FLOWER_POT,
+            Material.CAULDRON, Material.WATER_CAULDRON, Material.LAVA_CAULDRON, Material.POWDER_SNOW_CAULDRON,
+        )
     }
 }

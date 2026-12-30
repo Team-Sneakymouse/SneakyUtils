@@ -25,11 +25,15 @@ internal class GmcCommand(private val mode: BuildMode) : ModeCommand(mode, "gmc"
 internal class GmsCommand(private val mode: BuildMode) : ModeCommand(mode, "gms", "survival", BuildMode.GMS, BuildMode.GMS_OTHERS) {
     override val description = "Leave Build Mode, or go back to survival"
 
-    override fun change(target: Player): String {
+    override fun change(target: Player): String? {
         val building = mode.isOn(target)
         mode.end(target)
         if (target.gameMode != GameMode.SURVIVAL) target.gameMode = GameMode.SURVIVAL
-        return if (building) "Build Mode is off" else "Survival"
+        return when {
+            target.gameMode != GameMode.SURVIVAL -> null // somebody forbade it
+            building -> "Build Mode is off"
+            else -> "Survival"
+        }
     }
 }
 

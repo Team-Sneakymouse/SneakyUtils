@@ -8,6 +8,7 @@ import org.bukkit.Material
 import org.bukkit.attribute.Attribute
 import org.bukkit.block.Block
 import org.bukkit.block.BlockFace
+import org.bukkit.block.Chest
 import org.bukkit.damage.DamageSource
 import org.bukkit.damage.DamageType
 import org.bukkit.event.Event
@@ -15,6 +16,7 @@ import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener
 import org.bukkit.event.block.BlockBreakEvent
 import org.bukkit.event.block.BlockDamageEvent
+import org.bukkit.event.block.BlockDropItemEvent
 import org.bukkit.event.block.BlockPlaceEvent
 import org.bukkit.event.entity.EntityDamageEvent
 import org.bukkit.event.entity.EntityDamageEvent.DamageCause
@@ -212,6 +214,20 @@ class BuildModeTest {
         assertEquals(admin, breaks.single().player)
         assertFalse(breaks.single().isDropItems)
         assertEquals(0, breaks.single().expToDrop)
+    }
+
+    @Test
+    fun whatIsInAChestFallsOut() {
+        run("gmc")
+        val block = block(Material.CHEST)
+        (block.state as Chest).inventory.setItem(0, ItemStack(Material.DIAMOND, 3))
+        val state = block.state
+        val event = BlockBreakEvent(block, admin).also { it.callEvent() }
+        assertTrue(event.isDropItems)
+        val items = listOf(ItemStack(Material.DIAMOND, 3), ItemStack(Material.CHEST, 2), ItemStack(Material.CHEST))
+            .mapTo(ArrayList()) { admin.world.dropItem(admin.location, it) }
+        BlockDropItemEvent(block, state, admin, items).callEvent()
+        assertEquals(listOf(3, 2), items.map { it.itemStack.amount })
     }
 
     @Test

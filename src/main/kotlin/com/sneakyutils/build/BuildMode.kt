@@ -10,7 +10,7 @@ import org.bukkit.NamespacedKey
 import org.bukkit.attribute.Attribute
 import org.bukkit.attribute.AttributeModifier
 import org.bukkit.block.Block
-import org.bukkit.block.Container
+import org.bukkit.block.Campfire
 import org.bukkit.entity.Player
 import org.bukkit.event.Event
 import org.bukkit.event.EventHandler
@@ -19,6 +19,7 @@ import org.bukkit.event.Listener
 import org.bukkit.event.block.BlockBreakEvent
 import org.bukkit.event.block.BlockDamageAbortEvent
 import org.bukkit.event.block.BlockDamageEvent
+import org.bukkit.event.block.BlockDropItemEvent
 import org.bukkit.event.block.BlockPlaceEvent
 import org.bukkit.event.entity.EntityDamageEvent
 import org.bukkit.event.entity.EntityDamageEvent.DamageCause
@@ -36,6 +37,7 @@ import org.bukkit.event.player.PlayerJoinEvent
 import org.bukkit.event.player.PlayerQuitEvent
 import org.bukkit.event.player.PlayerSwapHandItemsEvent
 import org.bukkit.event.server.PluginEnableEvent
+import org.bukkit.inventory.BlockInventoryHolder
 import org.bukkit.inventory.EquipmentSlot
 import org.bukkit.inventory.EquipmentSlotGroup
 import org.bukkit.inventory.ItemStack
@@ -283,7 +285,7 @@ internal class BuildMode(private val plugin: Plugin, menu: ((BuildMode) -> Build
         val custom = CustomBlocks.isCustom(block)
         // the client breaks these by itself the moment they're clicked
         val seen = custom || block.type.hardness == 0f
-        noDrops = !custom && block.getState(false) !is Container
+        noDrops = !custom && !holdsItems(block)
         val broken = try {
             player.breakBlock(block)
         } finally {
@@ -302,8 +304,22 @@ internal class BuildMode(private val plugin: Plugin, menu: ((BuildMode) -> Build
         if (!isOn(event.player)) return
         event.expToDrop = 0
         if (CustomBlocks.isCustom(event.block)) return
-        val filled = BlockUtils.isShulkerBox(event.block.type) && (event.block.getState(false) as? Container)?.inventory?.isEmpty == false
-        if (!filled) event.isDropItems = false
+        // without drops the game would throw away what's inside, too
+        if (!holdsItems(event.block)) event.isDropItems = false
+    }
+
+    private fun holdsItems(block: Block): Boolean = when (val state = block.getState(false)) {
+        is BlockInventoryHolder -> !state.inventory.isEmpty
+        is Campfire -> (0 until state.size).any { !isFree(state.getItem(it)) }
+        else -> false
+    }
+
+    /** What was inside stays, the block itself goes. It comes last. */
+    @EventHandler(priority = EventPriority.LOWEST)
+    fun onDrops(event: BlockDropItemEvent) {
+        val type = event.blockState.type
+        if (!isOn(event.player) || CustomBlocks.isCustom(event.blockState) || BlockUtils.isShulkerBox(type)) return
+        event.items.lastOrNull { it.itemStack.type == type }?.let(event.items::remove)
     }
 
     /** The other half of a door, or the torch on the wall. Other plugins' items have a name or a mark; those stay. */

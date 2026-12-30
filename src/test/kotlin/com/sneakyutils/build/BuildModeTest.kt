@@ -221,11 +221,15 @@ class BuildModeTest {
         run("gmc")
         val block = block(Material.CHEST)
         (block.state as Chest).inventory.setItem(0, ItemStack(Material.DIAMOND, 3))
+        (block.state as Chest).inventory.setItem(1, ItemStack(Material.CHEST, 2))
         val state = block.state
         val event = BlockBreakEvent(block, admin).also { it.callEvent() }
         assertTrue(event.isDropItems)
         val items = listOf(ItemStack(Material.DIAMOND, 3), ItemStack(Material.CHEST, 2), ItemStack(Material.CHEST))
             .mapTo(ArrayList()) { admin.world.dropItem(admin.location, it) }
+        BlockDropItemEvent(block, state, admin, items).callEvent()
+        assertEquals(listOf(3, 2), items.map { it.itemStack.amount })
+        // the block itself dropped nothing: what was inside stays
         BlockDropItemEvent(block, state, admin, items).callEvent()
         assertEquals(listOf(3, 2), items.map { it.itemStack.amount })
     }

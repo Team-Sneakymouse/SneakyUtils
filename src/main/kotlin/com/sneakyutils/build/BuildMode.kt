@@ -11,6 +11,7 @@ import org.bukkit.attribute.Attribute
 import org.bukkit.attribute.AttributeModifier
 import org.bukkit.block.Block
 import org.bukkit.block.Campfire
+import org.bukkit.block.Chest
 import org.bukkit.entity.Player
 import org.bukkit.event.Event
 import org.bukkit.event.EventHandler
@@ -66,6 +67,9 @@ internal class BuildMode(private val plugin: Plugin, menu: ((BuildMode) -> Build
         var placedFrom = -1
         var placedAt = -1
         var placedOf = 0
+
+        /** How many of its own kind were in the block that was last broken. */
+        var sameInside = 0
     }
 
     private val builders = HashMap<UUID, Builder>()
@@ -305,21 +309,29 @@ internal class BuildMode(private val plugin: Plugin, menu: ((BuildMode) -> Build
         event.expToDrop = 0
         if (CustomBlocks.isCustom(event.block)) return
         // without drops the game would throw away what's inside, too
-        if (!holdsItems(event.block)) event.isDropItems = false
+        val inside = inside(event.block)
+        if (inside.isEmpty()) event.isDropItems = false
+        builder(event.player)?.sameInside = inside.filter { it.type == event.block.type }.sumOf { it.amount }
     }
 
-    private fun holdsItems(block: Block): Boolean = when (val state = block.getState(false)) {
-        is BlockInventoryHolder -> !state.inventory.isEmpty
-        is Campfire -> (0 until state.size).any { !isFree(state.getItem(it)) }
-        else -> false
-    }
+    private fun holdsItems(block: Block) = inside(block).isNotEmpty()
 
-    /** What was inside stays, the block itself goes. It comes last. */
+    private fun inside(block: Block): List<ItemStack> = when (val state = block.getState(false)) {
+        is Chest -> state.blockInventory.contents.toList() // not the other half's
+        is BlockInventoryHolder -> state.inventory.contents.toList()
+        is Campfire -> (0 until state.size).map(state::getItem)
+        else -> emptyList()
+    }.filterNotNull().filterNot { it.isEmpty }
+
+    /** What was inside stays, the block itself goes, if it dropped at all. It comes last. */
     @EventHandler(priority = EventPriority.LOWEST)
     fun onDrops(event: BlockDropItemEvent) {
         val type = event.blockState.type
-        if (!isOn(event.player) || CustomBlocks.isCustom(event.blockState) || BlockUtils.isShulkerBox(type)) return
-        event.items.lastOrNull { it.itemStack.type == type }?.let(event.items::remove)
+        val builder = builder(event.player) ?: return
+        if (CustomBlocks.isCustom(event.blockState) || BlockUtils.isShulkerBox(type)) return
+        val same = event.items.filter { it.itemStack.type == type }
+        if (same.sumOf { it.itemStack.amount } <= builder.sameInside) return
+        same.lastOrNull()?.let(event.items::remove)
     }
 
     /** The other half of a door, or the torch on the wall. Other plugins' items have a name or a mark; those stay. */

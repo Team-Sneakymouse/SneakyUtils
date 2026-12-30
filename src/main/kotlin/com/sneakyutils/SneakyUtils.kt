@@ -110,6 +110,13 @@ open class SneakyUtils : JavaPlugin() {
         @JvmStatic
         fun heal(player: Player): Boolean = instance.replacedCommands.healing.heal(player, protect = false)
 
+        /**
+         * Whether [player] is in Build Mode, our creative (`docs/build-mode.md`): their game mode is survival, but what they
+         * break and place is staff building, not play. For whatever rewards or limits breaking and placing. Main thread.
+         */
+        @JvmStatic
+        fun isBuilding(player: Player): Boolean = instance.replacedCommands.buildMode.isOn(player)
+
         fun log(message: String) {
             instance.logger.info(message)
         }
@@ -176,6 +183,7 @@ open class SneakyUtils : JavaPlugin() {
 
     override fun onDisable() {
         probe.unhook()
+        if (enabledOnce) replacedCommands.shutdown()
         paystubDays?.shutdown()
         paystubDays = null
         secretService?.shutdown()

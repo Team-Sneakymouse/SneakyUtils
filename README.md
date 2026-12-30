@@ -40,7 +40,9 @@ This is a live Paper plugin (not a compile-only library). Install the JAR on the
 - `Boards` (`com.sneakyutils.boards`, `SneakyUtils.getBoards()`) — the score boards of the Dashboard's Shows page: the plugin that runs a show or contest registers a source describing its board as it is now (`Board.builder(kind, id, title)…build()`) and calls `changed()` when a score moves; SneakyDashboardLink reads them all. [docs/boards.md](docs/boards.md)
 - `BodyLook`, `BodyPart`, `SkinPart` (`com.sneakyutils.body`, `SneakyUtils.getPlayerSkins()`) — a player's body as item displays, in their own skin with hat and held items, in any pose, without a shader (so it shows for players with Voxy too). [docs/body.md](docs/body.md)
 - `Secrets` (`com.sneakyutils.secrets`, `SneakyUtils.getSecrets().get(name)`) — secrets loaded in-process from our Infisical with environment-variable fallback; `SecretsLoadedEvent` says which names changed; `/secrets` shows names and refreshes (permission `sneakyutils.command.secrets`). [docs/secrets.md](docs/secrets.md)
-- Our own versions of CMI commands (`com.sneakyutils.commands`), which take the plain label over from CMI: `/heal`. [docs/replaced-commands.md](docs/replaced-commands.md)
+- Our own versions of CMI commands (`com.sneakyutils.commands`), which take the plain label over from CMI: `/heal`, `/gmc`, `/gms`. [docs/replaced-commands.md](docs/replaced-commands.md)
+- Build Mode, our creative: fly, break at once and a menu with each district's blocks, while the game mode stays survival
+  (`com.sneakyutils.build`). [docs/build-mode.md](docs/build-mode.md)
 
 ## Consumer usage
 

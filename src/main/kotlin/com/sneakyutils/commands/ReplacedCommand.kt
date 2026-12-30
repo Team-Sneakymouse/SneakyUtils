@@ -1,9 +1,13 @@
 package com.sneakyutils.commands
 
+import com.sneakyutils.build.BuildMode
 import io.papermc.paper.command.brigadier.BasicCommand
 import io.papermc.paper.command.brigadier.CommandSourceStack
 import io.papermc.paper.command.brigadier.Commands
+import net.kyori.adventure.text.Component
+import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.command.CommandSender
+import org.bukkit.entity.Player
 import org.bukkit.plugin.Plugin
 
 /** A CMI command we replaced with our own (`docs/replaced-commands.md`). One class per command. */
@@ -26,7 +30,8 @@ internal interface ReplacedCommand : BasicCommand {
 /** Every CMI command we replaced. To replace another: write its class, add it to [all], and add it to the docs page. */
 internal class ReplacedCommands(plugin: Plugin) {
     val healing = Healing(plugin)
-    private val all: List<ReplacedCommand> = listOf(HealCommand(healing))
+    val buildMode = BuildMode(plugin)
+    private val all: List<ReplacedCommand> = listOf(HealCommand(healing), GmcCommand(buildMode), GmsCommand(buildMode))
     private val takeover = CommandTakeover(plugin, all.associateBy { it.name })
 
     fun register(registrar: Commands) {
@@ -35,8 +40,11 @@ internal class ReplacedCommands(plugin: Plugin) {
 
     fun start() {
         healing.start()
+        buildMode.start()
         takeover.start()
     }
+
+    fun shutdown() = buildMode.shutdown()
 }
 
 /**
@@ -45,3 +53,15 @@ internal class ReplacedCommands(plugin: Plugin) {
  */
 internal fun mayUse(sender: CommandSender, ours: String, vararg cmi: String): Boolean =
     sender.hasPermission(ours) || (cmi.isNotEmpty() && !sender.isPermissionSet(ours) && cmi.all { sender.hasPermission(it) })
+
+/** The online player called [name]; one [sender] can't see counts as not online. */
+internal fun findPlayer(sender: CommandSender, name: String): Player? =
+    sender.server.getPlayerExact(name)?.takeIf { visible(sender, it) }
+
+/** The names to suggest for [typed]. */
+internal fun playerNames(sender: CommandSender, typed: String): List<String> =
+    sender.server.onlinePlayers.filter { visible(sender, it) && it.name.startsWith(typed, ignoreCase = true) }.map { it.name }.sorted()
+
+private fun visible(sender: CommandSender, player: Player) = sender !is Player || sender == player || sender.canSee(player)
+
+internal fun refuse(sender: CommandSender, why: String) = sender.sendMessage(Component.text(why, NamedTextColor.RED))

@@ -17,6 +17,7 @@ import com.sneakyutils.triggers.service.TriggersCommand
 import com.sneakyutils.triggers.service.TriggerService
 import com.sneakyutils.util.AlteredBlockListener
 import com.sneakyutils.util.AlteredBlockManager
+import com.sneakyutils.util.FarPlayers
 import com.sneakyutils.util.PlayerCheckCache
 import com.sneakyutils.util.PlayerConcealment
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents
@@ -52,6 +53,9 @@ open class SneakyUtils : JavaPlugin() {
         /** Concealed players ([com.sneakyutils.util.PlayerUtil.conceal]); null while SneakyUtils isn't enabled. */
         @JvmStatic
         fun getPlayerConcealment(): PlayerConcealment? = playerConcealment
+
+        internal var farPlayers: FarPlayers? = null
+            private set
 
         private var playerSkins: PlayerSkins? = null
 
@@ -164,6 +168,7 @@ open class SneakyUtils : JavaPlugin() {
         // Chunks loaded before this plugin enabled (spawn chunks) fired no ChunkLoadEvent for it.
         alteredBlockManager?.restoreLoadedChunks()
         playerConcealment = PlayerConcealment(this).also { it.start() }
+        farPlayers = FarPlayers(this).also { it.start() }
         playerSkins = PlayerSkins(this)
         saveDefaultConfig()
         PlayerCheckCache.active = PlayerCheckCache(this).also {
@@ -199,6 +204,8 @@ open class SneakyUtils : JavaPlugin() {
         PlayerCheckCache.active = null
         playerSkins?.shutdown()
         playerSkins = null
+        farPlayers?.shutdown()
+        farPlayers = null
         playerConcealment?.shutdown()
         playerConcealment = null
         alteredBlockManager?.restoreAll()

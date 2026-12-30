@@ -141,4 +141,13 @@ object PlayerUtil {
     /** Whether any plugin conceals player ([conceal]). */
     @JvmStatic
     fun isConcealed(player: Player): Boolean = SneakyUtils.getPlayerConcealment()?.isConcealed(player) == true
+
+    /**
+     * For a player whose real body isn't sent to others because a ModelEngine model stands in for it: clients with the LOD
+     * mod don't draw that body again as a far player (`docs/far-players.md`). Lasts until the result is closed, [player]
+     * leaves or [owner] is disabled; with several at once, until the last. Not needed for invisible or concealed players.
+     */
+    @JvmStatic
+    fun hideFromFarPlayers(owner: Plugin, player: Player): AutoCloseable =
+        (SneakyUtils.farPlayers ?: error("SneakyUtils is not enabled; can't hide far players")).hide(owner, player)
 }

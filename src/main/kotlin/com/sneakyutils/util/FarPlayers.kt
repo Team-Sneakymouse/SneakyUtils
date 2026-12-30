@@ -31,7 +31,7 @@ internal class FarPlayers(private val plugin: Plugin) : Listener {
         HandlerList.unregisterAll(this)
     }
 
-    fun hide(owner: Plugin, player: Player): AutoCloseable {
+    fun hide(owner: Plugin, player: Player): PlayerUtil.FarHold {
         val hold = sharing.hide(owner.name, player.uniqueId)
         // their client can send its choice at any time
         if (task == null) task = Bukkit.getScheduler().runTaskTimer(plugin, Runnable { tick() }, 1L, 1L)
@@ -65,7 +65,7 @@ internal class FarPlayers(private val plugin: Plugin) : Listener {
  */
 internal class FarSharing(private val service: () -> Any?, private val warn: (String) -> Unit) {
 
-    private inner class Hold(val owner: String, val id: UUID) : AutoCloseable {
+    private inner class Hold(val owner: String, val id: UUID) : PlayerUtil.FarHold {
         override fun close() = drop(this)
     }
 
@@ -78,7 +78,7 @@ internal class FarSharing(private val service: () -> Any?, private val warn: (St
 
     fun isEmpty() = holds.isEmpty()
 
-    fun hide(owner: String, id: UUID): AutoCloseable {
+    fun hide(owner: String, id: UUID): PlayerUtil.FarHold {
         val hold = Hold(owner, id)
         holds.getOrPut(id) { LinkedHashSet() } += hold
         off(id)

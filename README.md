@@ -41,6 +41,7 @@ This is a live Paper plugin (not a compile-only library). Install the JAR on the
 - `BodyLook`, `BodyPart`, `SkinPart` (`com.sneakyutils.body`, `SneakyUtils.getPlayerSkins()`) — a player's body as item displays, in their own skin with hat and held items, in any pose, without a shader (so it shows for players with Voxy too). [docs/body.md](docs/body.md)
 - `PlayerUtil.hideFromFarPlayers(owner, player)` — for a player drawn as a ModelEngine model with their real body not sent: the LOD mod draws no second body. [docs/far-players.md](docs/far-players.md)
 - `Secrets` (`com.sneakyutils.secrets`, `SneakyUtils.getSecrets().get(name)`) — secrets loaded in-process from our Infisical with environment-variable fallback; `SecretsLoadedEvent` says which names changed; `/secrets` shows names and refreshes (permission `sneakyutils.command.secrets`). [docs/secrets.md](docs/secrets.md)
+- `NetworkKick` (`com.sneakyutils.network`) — on the dev server every deliberate kick or ban disconnects the player from the whole network instead of moving them to live; `NetworkKick.ask(name, reason)` does it for a player who is still connecting. [docs/network-kick.md](docs/network-kick.md)
 - Our own versions of CMI commands (`com.sneakyutils.commands`), which take the plain label over from CMI: `/heal`, `/gmc`, `/gms`. [docs/replaced-commands.md](docs/replaced-commands.md)
 - Build Mode, our creative: fly, break at once and a menu with each district's blocks, while the game mode stays survival
   (`com.sneakyutils.build`). [docs/build-mode.md](docs/build-mode.md)

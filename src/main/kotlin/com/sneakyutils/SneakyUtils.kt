@@ -3,6 +3,7 @@ package com.sneakyutils
 import com.sneakyutils.boards.Boards
 import com.sneakyutils.commands.ReplacedCommands
 import com.sneakyutils.integration.Probe
+import com.sneakyutils.network.NetworkKicks
 import com.sneakyutils.paystubs.PaystubDays
 import com.sneakyutils.secrets.SecretService
 import com.sneakyutils.secrets.Secrets
@@ -129,6 +130,9 @@ open class SneakyUtils : JavaPlugin() {
     /** One paystub a day ([com.sneakyutils.paystubs.Paystubs], `docs/paystubs.md`). */
     private var paystubDays: PaystubDays? = null
 
+    /** Kicks on dev disconnect from the whole network (`docs/network-kick.md`). */
+    private var networkKicks: NetworkKicks? = null
+
     /** CMI commands with our own version (`docs/replaced-commands.md`). */
     private val replacedCommands by lazy { ReplacedCommands(this) }
 
@@ -180,6 +184,7 @@ open class SneakyUtils : JavaPlugin() {
         boards = Boards(this).also { it.start() }
         secretService = SecretService(this).also { it.start() }
         paystubDays = PaystubDays(this).also { it.start() }
+        networkKicks = NetworkKicks(this).also { it.start() }
         server.pluginManager.registerEvents(VirtualTargetsListener(), this)
         replacedCommands.start()
         probe.hook()
@@ -189,6 +194,8 @@ open class SneakyUtils : JavaPlugin() {
     override fun onDisable() {
         probe.unhook()
         if (enabledOnce) replacedCommands.shutdown()
+        networkKicks?.shutdown()
+        networkKicks = null
         paystubDays?.shutdown()
         paystubDays = null
         secretService?.shutdown()

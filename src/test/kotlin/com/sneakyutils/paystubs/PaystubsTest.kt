@@ -129,14 +129,16 @@ class PaystubsTest {
 
     @Test
     fun `many handed out together are written once, also when one fails`() {
+        var early = true
         runCatching {
             Paystubs.savingOnce {
                 handOut()
                 handOut(player())
-                assertFalse(Files.exists(file))
+                early = Files.exists(file)
                 error("a handler broke")
             }
         }
+        assertFalse(early, "nothing is written before the end")
         assertEquals(2, Files.readAllLines(file).size)
         handOut(player())
         assertEquals(3, Files.readAllLines(file).size, "written at once again")

@@ -39,7 +39,7 @@ internal class PaystubDays(private val plugin: Plugin) : Listener {
         task = plugin.server.scheduler.runTaskLater(plugin, Runnable {
             task = null
             // slow ticks only make it late; a clock set back makes it early, and then nothing is ready yet
-            plugin.server.onlinePlayers.toList().forEach(Paystubs::offer)
+            Paystubs.savingOnce { plugin.server.onlinePlayers.toList().forEach(Paystubs::offer) }
             midnight()
         }, ticks)
     }

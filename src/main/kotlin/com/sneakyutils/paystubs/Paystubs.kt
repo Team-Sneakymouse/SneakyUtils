@@ -147,8 +147,25 @@ object Paystubs {
         due.clear()
     }
 
+    private var holding = false
+    private var unsaved = false
+
+    /** Runs [work] and writes the file once after it, however many paystubs it handed out (midnight, for everyone online). */
+    internal fun savingOnce(work: () -> Unit) {
+        if (holding) return work()
+        holding = true
+        try {
+            work()
+        } finally {
+            holding = false
+            if (unsaved) save()
+        }
+    }
+
     /** Written at once: it changes at most once a day per player and job. Days gone by are left out. */
     private fun save() {
+        unsaved = holding
+        if (holding) return
         val to = file ?: return
         val today = today()
         given.values.removeIf { it != today }

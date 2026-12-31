@@ -128,6 +128,21 @@ class PaystubsTest {
     }
 
     @Test
+    fun `many handed out together are written once, also when one fails`() {
+        runCatching {
+            Paystubs.savingOnce {
+                handOut()
+                handOut(player())
+                assertFalse(Files.exists(file))
+                error("a handler broke")
+            }
+        }
+        assertEquals(2, Files.readAllLines(file).size)
+        handOut(player())
+        assertEquals(3, Files.readAllLines(file).size, "written at once again")
+    }
+
+    @Test
     fun `broken lines are skipped`() {
         Files.writeString(file.also { Files.createDirectories(it.parent) }, "given nobody surfing 2026-12-27\nnonsense\ngiven ${player.uniqueId} surfing 2026-12-27\n")
         Paystubs.open(file) { error(it) }

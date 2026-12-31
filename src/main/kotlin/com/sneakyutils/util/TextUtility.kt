@@ -26,7 +26,10 @@ object TextUtility {
             .decoration(TextDecoration.ITALIC, false)
     }
 
+    private val hexCode = "&#([A-Fa-f0-9]{6})".toRegex()
+
     fun replaceFormatCodes(message: String): String {
+        if (message.none { it == '&' || it == '\u00A7' || it == '\u00BA' }) return message
         return message.replace("\u00BA", "&")
             .replace("\u00A7", "&")
             .replace("&1", "<dark_blue>")
@@ -51,7 +54,7 @@ object TextUtility {
             .replace("&n", "<u>")
             .replace("&o", "<i>")
             .replace("&r", "<reset>")
-            .replace("&#([A-Fa-f0-9]{6})".toRegex(), "<color:#$1>")
+            .replace(hexCode, "<color:#$1>")
     }
 
     /**

@@ -170,6 +170,14 @@ class SlotsTest {
     }
 
     @Test
+    fun `words fit the cards`() {
+        for (a in listOf("Pull", "/msg Somebody_With_A_Name hello there" + "x".repeat(200))) {
+            val lines = SlotWindow.lines(a)
+            assertTrue(lines.size in 1..2 && lines.all { WindowText.width(it) <= 68 }, "$lines")
+        }
+    }
+
+    @Test
     fun `both windows set the sneak button`() {
         p.addAttachment(plugin, "test.whip", true)
         hold(Material.PAPER)

@@ -28,7 +28,7 @@ object SlotCommand {
     /** From now on `/slot` knows the tools of [slots], for whoever [may]. It forgets them when [owner] is disabled. */
     @JvmStatic
     fun join(owner: Plugin, slots: Slots, window: SlotWindow, may: (Player) -> Boolean) {
-        sets.removeAll { it.slots === slots }
+        sets.removeAll { it.slots === slots || !it.owner.isEnabled }
         sets += Tools(owner, slots, window, may)
     }
 

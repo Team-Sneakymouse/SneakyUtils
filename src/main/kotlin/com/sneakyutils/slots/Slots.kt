@@ -229,9 +229,9 @@ class Slots @JvmOverloads constructor(
     /** The button that answers when [button] is pressed: with Shift its own version, where tools have one. */
     fun pressed(button: SlotButton, sneaking: Boolean): SlotButton = button.with(sneaking).takeIf { it in buttons } ?: button
 
-    /** What is set on [b]. An action that isn't there any more leaves an empty place. */
+    /** What is set on [b]. Something unreadable is nothing, never the default. An action that isn't there any more leaves an empty place. */
     fun binding(tool: SlotTool, item: ItemStack, b: SlotButton): Binding =
-        (item.persistentDataContainer.get(key(b), PersistentDataType.STRING)?.let(Binding::read) ?: tool.defaults[b])?.takeUnless { it is Binding.Action && it.id !in byId } ?: Binding.Empty
+        (item.persistentDataContainer.get(key(b), PersistentDataType.STRING)?.let { Binding.read(it) ?: Binding.Empty } ?: tool.defaults[b])?.takeUnless { it is Binding.Action && it.id !in byId } ?: Binding.Empty
 
     /** The account that typed the command on button [b] of [item]. */
     fun setBy(item: ItemStack, b: SlotButton): UUID? =
@@ -303,8 +303,10 @@ class Slots @JvmOverloads constructor(
         } + (0 until PASSIVES).mapNotNull { passive(item, it) }.map {
             Component.text(it.where.label, TextColor.color(0xFF463C)).append(Component.text(" " + short(passiveName(it)), NamedTextColor.GRAY)).decoration(TextDecoration.ITALIC, false)
         }
-        val plain = PlainTextComponentSerializer.plainText()
-        if (item.lore().orEmpty().map(plain::serialize) != want.map(plain::serialize)) item.editMeta { it.lore(want) }
+        // as the item itself would say it: the same words in other pieces are no change
+        val right = item.clone()
+        right.editMeta { it.lore(want) }
+        if (right.lore() != item.lore()) item.editMeta { it.lore(want) }
     }
 
     /** A tooltip that starts with what the item is worth keeps that line too. */

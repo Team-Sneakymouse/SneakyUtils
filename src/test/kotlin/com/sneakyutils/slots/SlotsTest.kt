@@ -82,13 +82,17 @@ class SlotsTest {
     private fun <E : Event> call(e: E): E = e.also { server.pluginManager.callEvent(it) }
     private fun lore() = item.lore().orEmpty().map(PlainTextComponentSerializer.plainText()::serialize)
 
+    /** Another plugin forbids everything. */
+    private var refusing = false
+
     private fun press(b: SlotButton) {
         p.isSneaking = b.sneak
         when (b.with(false)) {
             SlotButton.LEFT -> call(PlayerArmSwingEvent(p, EquipmentSlot.HAND))
             SlotButton.RIGHT -> call(PlayerInteractEvent(p, Action.RIGHT_CLICK_AIR, item, null, BlockFace.SELF, EquipmentSlot.HAND))
             SlotButton.F -> call(PlayerSwapHandItemsEvent(p, ItemStack.empty(), item))
-            SlotButton.Q -> call(PlayerDropItemEvent(p, p.world.dropItem(p.location, item.clone())))
+            SlotButton.Q -> { val set = all.tool(item)?.let { all.binding(it, item, b) } ?: five.tool(item)?.let { five.binding(it, item, b) }
+                assertEquals(set != null && set != Binding.Empty || refusing, call(PlayerDropItemEvent(p, p.world.dropItem(p.location, item.clone()))).isCancelled) }
             SlotButton.DOUBLE_SNEAK -> { sneak(); tick(3); sneak() }
             else -> error("not here")
         }
@@ -190,6 +194,9 @@ class SlotsTest {
         from.editPersistentDataContainer { it.set(Slots.key(SlotButton.F), PersistentDataType.STRING, "c:op Sneaky") }
         all.copy(from, stick)
         assertFalse(all.mayRun(p, stick, SlotButton.F))
+        // one that can't be read is none, and not the default
+        stick.editPersistentDataContainer { it.set(Slots.key(SlotButton.F), PersistentDataType.STRING, "c:"); it.set(Slots.byKey(SlotButton.F), PersistentDataType.STRING, p.uniqueId.toString()) }
+        assertEquals(Binding.Empty, all.binding(later, stick, SlotButton.F))
         // WorldEdit's have two
         assertEquals(Binding.Command("/wand"), Binding.read(Binding.command("//wand")!!.write()))
     }
@@ -198,6 +205,7 @@ class SlotsTest {
     fun `what another plugin forbids presses nothing`() {
         hold(Material.STICK)
         for (b in listOf("right", "f", "q")) assertNull(SlotCommand.set(p, b, "s1"))
+        refusing = true
         server.pluginManager.registerEvents(object : Listener {
             @EventHandler(priority = EventPriority.LOWEST) fun f(e: PlayerSwapHandItemsEvent) { e.isCancelled = true }
             @EventHandler(priority = EventPriority.LOWEST) fun q(e: PlayerDropItemEvent) { e.isCancelled = true }
@@ -218,7 +226,7 @@ class SlotsTest {
         assertEquals(Binding.Empty, all.binding(whip, item, SlotButton.RIGHT))
         assertNull(allWindow.shown(p))
         p.addAttachment(plugin, "test.whip", true)
-        assertNotNull(SlotCommand.passive(p, 6, "gaze", null))
+        assertEquals("The places are 1 to ${Slots.PASSIVES}.", SlotCommand.passive(p, 6, "gaze", null))
     }
 
     @Test

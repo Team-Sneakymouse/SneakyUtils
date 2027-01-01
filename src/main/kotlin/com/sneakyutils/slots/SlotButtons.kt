@@ -161,6 +161,7 @@ class SlotButtons @JvmOverloads constructor(
         val h = hands(p)
         val same = now - h.right <= HELD
         h.right = now
+        if (!same) h.rightFor = null
         val id = (b as? Binding.Action)?.id
         // still held down, but for something else by now (another tool, Shift): what it was pressed for is over
         if (same && h.rightFor != id) h.rightFor = null
@@ -199,8 +200,10 @@ class SlotButtons @JvmOverloads constructor(
         val b = does(p, tool, item, SlotButton.Q)
         if (b == Binding.Empty) return
         e.isCancelled = true
-        // the tool is back in their hand by then
-        plugin.server.scheduler.runTask(plugin, Runnable { if (p.isOnline && !p.isDead && !bound.test(p) && slots.held(p)?.id == tool.id) press(p, b) })
+        val at = p.inventory.heldItemSlot
+        val thrown = item.clone()
+        // that very tool is back in their hand by then
+        plugin.server.scheduler.runTask(plugin, Runnable { if (p.isOnline && !p.isDead && !bound.test(p) && p.inventory.heldItemSlot == at && p.inventory.itemInMainHand.isSimilar(thrown) && tool.may(p)) press(p, b) })
     }
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
@@ -210,6 +213,7 @@ class SlotButtons @JvmOverloads constructor(
     fun onPick(e: PlayerPickEntityEvent) = pick(e)
 
     private fun pick(e: PlayerPickItemEvent) {
+        if (SlotButton.MIDDLE !in slots.buttons) return
         val b = set(e.player, SlotButton.MIDDLE) ?: return
         if (b == Binding.Empty) return
         e.isCancelled = true

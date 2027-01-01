@@ -45,6 +45,9 @@ class SlotWindow @JvmOverloads constructor(
     /** [button]: the one being set, null on the first page and on those of the passives ([passive]). */
     internal class View(val tool: SlotTool, val button: SlotButton?, val page: Int, val passive: Boolean = false) : DisplayOnlyInventoryHolder {
         lateinit var view: Inventory
+        /** The tool it is about, and where it was: another one put in its place meanwhile isn't changed. */
+        lateinit var item: ItemStack
+        var at = 0
         val does = HashMap<Int, () -> Unit>()
         override fun getInventory(): Inventory = view
     }
@@ -244,6 +247,8 @@ class SlotWindow @JvmOverloads constructor(
             if (tell) p.sendMessage(Component.text(BLOCKED, NamedTextColor.RED))
             return false
         }
+        v.item = p.inventory.itemInMainHand.clone()
+        v.at = p.inventory.heldItemSlot
         // after it: opening one closes the one before
         open[p.uniqueId] = v
         return true
@@ -262,7 +267,7 @@ class SlotWindow @JvmOverloads constructor(
         // never close or open a window inside a click
         plugin.server.scheduler.runTask(plugin, Runnable {
             if (!p.isOnline || shown(p) !== v) return@Runnable
-            if (!may.test(p) || slots.held(p)?.id != v.tool.id) p.closeInventory() else v.does[slot]?.invoke()
+            if (!may.test(p) || p.inventory.heldItemSlot != v.at || p.inventory.itemInMainHand != v.item || slots.held(p)?.id != v.tool.id) p.closeInventory() else v.does[slot]?.invoke()
         })
     }
 

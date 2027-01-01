@@ -4,10 +4,11 @@ An item whose buttons its holder sets with `/slot`: each does an action a plugin
 SneakyDarkvale; SneakyClasses uses it too. All of it is `com.sneakyutils.slots`. Depend on SneakyUtils as usual.
 
 ```kotlin
-private val slots = Slots(SneakyItemsAPI::keyOf, SlotButton.FIVE, whereFrom = "Get one with /class.")
-private val window = SlotWindow(this, slots)
+private lateinit var window: SlotWindow
 
 override fun onEnable() {
+    val slots = Slots(SneakyItemsAPI::keyOf, SlotButton.FIVE, whereFrom = "Get one with /class.")
+    window = SlotWindow(this, slots)
     slots.add(SlotAction("slam", "Slam", "They can't move for 3 seconds.", may = { knows(it, "slam") }) { p -> slam(p) })  // null, or why not
     slots.add(SlotTool("halberd", "Halberd", defaults = emptyMap(), isIt = { false }, may = { p -> true }, item = HALBERD))  // its SneakyItems id
     server.pluginManager.registerEvents(SlotButtons(this, slots, lookedAt = { null }), this)

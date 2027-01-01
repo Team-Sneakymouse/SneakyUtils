@@ -2,13 +2,20 @@ package com.sneakyutils.slots
 
 import com.mojang.brigadier.arguments.IntegerArgumentType
 import com.mojang.brigadier.arguments.StringArgumentType
+import com.mojang.brigadier.suggestion.Suggestions
+import com.mojang.brigadier.suggestion.SuggestionsBuilder
 import com.mojang.brigadier.tree.LiteralCommandNode
 import io.papermc.paper.command.brigadier.CommandSourceStack
 import io.papermc.paper.command.brigadier.Commands
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
+import org.bukkit.command.CommandSender
 import org.bukkit.entity.Player
+import org.bukkit.event.EventHandler
+import org.bukkit.event.Listener
+import org.bukkit.event.server.PluginDisableEvent
 import org.bukkit.plugin.Plugin
+import java.util.concurrent.CompletableFuture
 import java.util.function.Predicate
 
 /**
@@ -30,8 +37,15 @@ object SlotCommand {
     @JvmStatic
     fun join(owner: Plugin, slots: Slots, window: SlotWindow, may: Predicate<Player>) {
         window.may = may
+        if (sets.none { it.owner === owner }) owner.server.pluginManager.registerEvents(Leaving(owner), owner)
         sets.removeAll { it.owner === owner || !it.owner.isEnabled }
         sets += Tools(owner, slots, window, may)
+    }
+
+    /** A plugin that stops takes its tools along. */
+    private class Leaving(private val owner: Plugin) : Listener {
+        @EventHandler
+        fun onDisable(e: PluginDisableEvent) { if (e.plugin === owner) sets.removeAll { it.owner === owner } }
     }
 
     private fun mine(p: Player) = sets.filter { it.owner.isEnabled && it.may.test(p) }
@@ -39,6 +53,18 @@ object SlotCommand {
     /** The plugin's tools [p] holds one of; of none, the first they may set. */
     private fun at(p: Player): Tools? = mine(p).let { all ->
         all.firstOrNull { it.slots.tool(p.inventory.itemInMainHand) != null } ?: all.firstOrNull { it.slots.tools.isNotEmpty() } ?: all.firstOrNull()
+    }
+
+    /** What they can type next. Paper may ask off the server thread, where nobody's hands may be looked at. */
+    private fun suggest(who: CommandSender, b: SuggestionsBuilder, words: (Player) -> List<String>): CompletableFuture<Suggestions> {
+        val p = who as? Player ?: return b.buildFuture()
+        val said = CompletableFuture<Suggestions>()
+        val look = Runnable {
+            words(p).filter { it.startsWith(b.remainingLowerCase) }.forEach(b::suggest)
+            said.complete(b.build())
+        }
+        if (p.server.isPrimaryThread) look.run() else p.server.scheduler.runTask(sets.firstOrNull()?.owner ?: return b.buildFuture(), look)
+        return said
     }
 
     /** For the plugin's own `LifecycleEvents.COMMANDS` handler. */
@@ -51,9 +77,7 @@ object SlotCommand {
                 Commands.argument("place", IntegerArgumentType.integer(1, Slots.PASSIVES)).then(
                     Commands.argument("what", StringArgumentType.word())
                         .suggests { ctx, b ->
-                            val mine = (ctx.source.sender as? Player)?.let { p -> at(p)?.slots?.passives?.filter { it.may(p) } }.orEmpty().map { it.id }
-                            (mine + EMPTY).filter { it.startsWith(b.remainingLowerCase) }.forEach(b::suggest)
-                            b.buildFuture()
+                            suggest(ctx.source.sender, b) { p -> at(p)?.slots?.passives?.filter { it.may(p) }.orEmpty().map { it.id } + EMPTY }
                         }
                         .executes { ctx -> tell(ctx.source, passive(ctx.source.sender as Player, IntegerArgumentType.getInteger(ctx, "place"), StringArgumentType.getString(ctx, "what"), null)) }
                         .then(
@@ -65,13 +89,11 @@ object SlotCommand {
             ))
             .then(
                 Commands.argument("button", StringArgumentType.word())
-                    .suggests { ctx, b -> ((ctx.source.sender as? Player)?.let(::at)?.slots?.buttons ?: SlotButton.entries).map { it.id }.filter { it.startsWith(b.remainingLowerCase) }.forEach(b::suggest); b.buildFuture() }
+                    .suggests { ctx, b -> suggest(ctx.source.sender, b) { p -> (at(p)?.slots?.buttons ?: SlotButton.entries).map { it.id } } }
                     .then(
                         Commands.argument("what", StringArgumentType.greedyString())
                             .suggests { ctx, b ->
-                                val mine = (ctx.source.sender as? Player)?.let { p -> at(p)?.slots?.actions?.filter { it.may(p) } }.orEmpty().map { it.id }
-                                (mine + EMPTY + DEFAULT).filter { it.startsWith(b.remainingLowerCase) }.forEach(b::suggest)
-                                b.buildFuture()
+                                suggest(ctx.source.sender, b) { p -> at(p)?.slots?.actions?.filter { it.may(p) }.orEmpty().map { it.id } + EMPTY + DEFAULT }
                             }
                             .executes { ctx -> tell(ctx.source, set(ctx.source.sender as Player, StringArgumentType.getString(ctx, "button"), StringArgumentType.getString(ctx, "what"))) },
                     ),

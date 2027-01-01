@@ -35,7 +35,9 @@ object SlotCommand {
     private fun mine(p: Player) = sets.filter { it.owner.isEnabled && it.may(p) }
 
     /** The plugin's tools [p] holds one of; of none, the first they may set. */
-    private fun at(p: Player): Tools? = mine(p).let { all -> all.firstOrNull { it.slots.tool(p.inventory.itemInMainHand) != null } ?: all.firstOrNull() }
+    private fun at(p: Player): Tools? = mine(p).let { all ->
+        all.firstOrNull { it.slots.tool(p.inventory.itemInMainHand) != null } ?: all.firstOrNull { it.slots.tools.isNotEmpty() } ?: all.firstOrNull()
+    }
 
     /** For the plugin's own `LifecycleEvents.COMMANDS` handler. */
     @JvmStatic

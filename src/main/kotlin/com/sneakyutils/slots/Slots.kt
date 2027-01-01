@@ -200,8 +200,9 @@ class Slots @JvmOverloads constructor(
     val actions: Collection<SlotAction> get() = byId.values
     val passives: Collection<SlotPassive> get() = passivesById.values
 
-    fun add(action: SlotAction) { require(byId.putIfAbsent(action.id, action) == null) { "two slot actions ${action.id}" } }
-    fun add(passive: SlotPassive) { require(passivesById.putIfAbsent(passive.id, passive) == null) { "two passives ${passive.id}" } }
+    /** Ids are lower case, as they are typed. */
+    fun add(action: SlotAction) { require(action.id == action.id.lowercase()) { "${action.id} isn't lower case" }; require(byId.putIfAbsent(action.id, action) == null) { "two slot actions ${action.id}" } }
+    fun add(passive: SlotPassive) { require(passive.id == passive.id.lowercase()) { "${passive.id} isn't lower case" }; require(passivesById.putIfAbsent(passive.id, passive) == null) { "two passives ${passive.id}" } }
     fun add(tool: SlotTool) { tools += tool }
 
     fun action(id: String): SlotAction? = byId[id]

@@ -26,7 +26,7 @@ internal object TypedCommand {
             .action(DialogAction.customClick({ view, who ->
                 if (who !== p && (who as? Player)?.uniqueId != p.uniqueId || !answered.compareAndSet(false, true)) return@customClick
                 val typed = read(view)
-                plugin.server.scheduler.runTask(plugin, Runnable { answer.accept(typed) })
+                if (plugin.isEnabled) plugin.server.scheduler.runTask(plugin, Runnable { answer.accept(typed) })
             }, ONCE)).build()
         val base = DialogBase.builder(Component.text("What does the button say?"))
             .body(listOf(DialogBody.plainMessage(Component.text("It runs as you, with what you are allowed to do. ${SlotButtons.TARGET} is whoever you look at.", NamedTextColor.GRAY))))

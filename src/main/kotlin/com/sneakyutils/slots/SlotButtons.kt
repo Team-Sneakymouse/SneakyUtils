@@ -63,6 +63,7 @@ class SlotButtons @JvmOverloads constructor(
         var window = -100
         /** The last time they began to sneak, unless it was the second of two. */
         var sneak = -100
+        var sneakWith: String? = null
     }
 
     private val hands = HashMap<UUID, Hands>()
@@ -156,9 +157,11 @@ class SlotButtons @JvmOverloads constructor(
 
     /** Whether the click is taken. One press comes as several events, and again every four ticks while held down. */
     private fun right(p: Player, hand: EquipmentSlot?): Boolean {
+        val h = hands(p)
+        // what the press did may have put the tool away: the other hand's half of the same click is still taken
+        if (hand == EquipmentSlot.OFF_HAND && h.right == now) return true
         val b = set(p, SlotButton.RIGHT) ?: return false
         if (b == Binding.Empty) return false
-        val h = hands(p)
         val same = now - h.right <= HELD
         h.right = now
         if (!same) h.rightFor = null
@@ -230,7 +233,9 @@ class SlotButtons @JvmOverloads constructor(
         val b = set(p, SlotButton.DOUBLE_SNEAK) ?: return
         if (b == Binding.Empty) return
         val h = hands(p)
-        val twice = now - h.sneak <= TWICE
+        val tool = slots.held(p)?.id
+        val twice = now - h.sneak <= TWICE && h.sneakWith == tool
+        h.sneakWith = tool
         h.sneak = if (twice) -100 else now
         if (twice) press(p, b)
     }

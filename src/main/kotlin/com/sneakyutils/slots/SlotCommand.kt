@@ -1,5 +1,6 @@
 package com.sneakyutils.slots
 
+import com.sneakyutils.SneakyUtils
 import com.mojang.brigadier.arguments.IntegerArgumentType
 import com.mojang.brigadier.arguments.StringArgumentType
 import com.mojang.brigadier.suggestion.Suggestions
@@ -14,13 +15,14 @@ import org.bukkit.entity.Player
 import org.bukkit.event.EventHandler
 import org.bukkit.event.Listener
 import org.bukkit.event.server.PluginDisableEvent
+import org.bukkit.plugin.IllegalPluginAccessException
 import org.bukkit.plugin.Plugin
 import java.util.concurrent.CompletableFuture
 import java.util.function.Predicate
 
 /**
  * `/slot`: the window that sets the buttons of the slottable tool in hand, whichever plugin's it is ([SlotCommand.join]).
- * `/slot <button> <what>` sets one straight away: an action's name, `empty`, `default`, or a command with its slash.
+ * `/slot <button> <what>` sets one straight away: an action's id, `empty`, `default`, or a command with its slash.
  * `/slot passive <1-5> <passive|empty> [held|hotbar|inventory]` does it for a passive.
  *
  * Every plugin with tools registers it ([create]). They are all the same command, so it doesn't matter whose the server keeps.
@@ -60,10 +62,17 @@ object SlotCommand {
         val p = who as? Player ?: return b.buildFuture()
         val said = CompletableFuture<Suggestions>()
         val look = Runnable {
-            words(p).filter { it.startsWith(b.remainingLowerCase) }.forEach(b::suggest)
-            said.complete(b.build())
+            try {
+                words(p).filter { it.startsWith(b.remainingLowerCase) }.forEach(b::suggest)
+            } finally {
+                said.complete(b.build())
+            }
         }
-        if (p.server.isPrimaryThread) look.run() else p.server.scheduler.runTask(sets.firstOrNull()?.owner ?: return b.buildFuture(), look)
+        if (p.server.isPrimaryThread) look.run() else try {
+            p.server.scheduler.runTask(SneakyUtils.instance, look)
+        } catch (_: IllegalPluginAccessException) {
+            return b.buildFuture()   // the server is stopping
+        }
         return said
     }
 

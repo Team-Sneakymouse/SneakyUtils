@@ -8,6 +8,9 @@ import org.bukkit.Material
 import org.bukkit.NamespacedKey
 import org.bukkit.block.BlockFace
 import org.bukkit.event.Event
+import org.bukkit.event.EventHandler
+import org.bukkit.event.EventPriority
+import org.bukkit.event.Listener
 import org.bukkit.event.block.Action
 import org.bukkit.event.inventory.ClickType
 import org.bukkit.event.inventory.InventoryAction
@@ -20,6 +23,7 @@ import org.bukkit.event.player.PlayerToggleSneakEvent
 import org.bukkit.inventory.EquipmentSlot
 import org.bukkit.inventory.ItemStack
 import org.bukkit.persistence.PersistentDataType
+import org.bukkit.plugin.Plugin
 import org.bukkit.plugin.java.JavaPlugin
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -37,6 +41,7 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock
 class SlotsTest {
     private lateinit var server: ServerMock
     private lateinit var plugin: JavaPlugin
+    private lateinit var other: Plugin
     private lateinit var p: PlayerMock
     private val ran = ArrayList<String>()
 
@@ -55,6 +60,7 @@ class SlotsTest {
         server = MockBukkit.mock()
         server.addSimpleWorld("world")
         plugin = MockBukkit.load(SneakyUtils::class.java)
+        other = MockBukkit.createMockPlugin("Other")
         for (id in listOf("cut", "pull")) all.add(SlotAction(id, id.replaceFirstChar(Char::uppercase), "") { ran += id; null })
         for (n in 1..12) five.add(SlotAction("s$n", "Spell $n", "") { ran += "s$n"; null })
         all.add(whip)
@@ -64,7 +70,7 @@ class SlotsTest {
         for (l in listOf(SlotButtons(plugin, all, { null }), SlotButtons(plugin, five, { null }), allWindow, fiveWindow)) server.pluginManager.registerEvents(l, plugin)
         p = server.addPlayer()
         SlotCommand.join(plugin, all, allWindow) { it.hasPermission("test.whip") }
-        SlotCommand.join(plugin, five, fiveWindow) { true }
+        SlotCommand.join(other, five, fiveWindow) { true }
     }
 
     @AfterEach
@@ -160,6 +166,8 @@ class SlotsTest {
         assertNull(SlotCommand.open(p))
         assertNotNull(fiveWindow.shown(p))
         assertNotNull(SlotCommand.set(p, "f", "pull"))
+        server.pluginManager.disablePlugin(other)
+        assertNotNull(SlotCommand.open(p), "its plugin is off")
         hold(Material.STONE)
         assertTrue("They are in the chest." in SlotCommand.open(p)!!)
     }
@@ -167,6 +175,50 @@ class SlotsTest {
     private fun click(slot: Int) {
         assertTrue(call(InventoryClickEvent(p.openInventory, InventoryType.SlotType.CONTAINER, slot, ClickType.LEFT, InventoryAction.PICKUP_ALL)).isCancelled)
         tick(2)
+    }
+
+    @Test
+    fun `nobody's command ever runs for somebody else`() {
+        // set while it was the default; the default changes later
+        val own = SlotTool("wand", "Wand", mapOf(SlotButton.F to Binding.Command("me waves")), { true }, { true })
+        val later = SlotTool("wand", "Wand", mapOf(SlotButton.F to Binding.Command("op Sneaky")), { true }, { true })
+        val stick = ItemStack(Material.STICK)
+        all.bind(own, stick, SlotButton.F, Binding.Command("me waves"), p.uniqueId)
+        assertEquals(Binding.Command("me waves"), all.binding(later, stick, SlotButton.F))
+        // copied over a tool somebody had set a command on
+        val from = ItemStack(Material.PAPER)
+        from.editPersistentDataContainer { it.set(Slots.key(SlotButton.F), PersistentDataType.STRING, "c:op Sneaky") }
+        all.copy(from, stick)
+        assertFalse(all.mayRun(p, stick, SlotButton.F))
+        // WorldEdit's have two
+        assertEquals(Binding.Command("/wand"), Binding.read(Binding.command("//wand")!!.write()))
+    }
+
+    @Test
+    fun `what another plugin forbids presses nothing`() {
+        hold(Material.STICK)
+        for (b in listOf("right", "f", "q")) assertNull(SlotCommand.set(p, b, "s1"))
+        server.pluginManager.registerEvents(object : Listener {
+            @EventHandler(priority = EventPriority.LOWEST) fun f(e: PlayerSwapHandItemsEvent) { e.isCancelled = true }
+            @EventHandler(priority = EventPriority.LOWEST) fun q(e: PlayerDropItemEvent) { e.isCancelled = true }
+            @EventHandler(priority = EventPriority.LOWEST) fun r(e: PlayerInteractEvent) { e.setUseItemInHand(Event.Result.DENY) }
+        }, plugin)
+        for (b in listOf(SlotButton.RIGHT, SlotButton.F, SlotButton.Q)) press(b)
+        assertTrue(ran.isEmpty(), "$ran")
+    }
+
+    @Test
+    fun `whoever may no longer set buttons can't with a window left open`() {
+        val right = p.addAttachment(plugin, "test.whip", true)
+        hold(Material.PAPER)
+        allWindow.open(p)
+        click(SlotWindow.cells(1, false).first)
+        p.removeAttachment(right)
+        click(SlotWindow.cells(0, true).first)
+        assertEquals(Binding.Empty, all.binding(whip, item, SlotButton.RIGHT))
+        assertNull(allWindow.shown(p))
+        p.addAttachment(plugin, "test.whip", true)
+        assertNotNull(SlotCommand.passive(p, 6, "gaze", null))
     }
 
     @Test

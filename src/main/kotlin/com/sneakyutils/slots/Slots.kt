@@ -10,6 +10,12 @@ import org.bukkit.entity.Player
 import org.bukkit.inventory.ItemStack
 import org.bukkit.persistence.PersistentDataType
 import java.util.UUID
+import java.util.function.BiConsumer
+import java.util.function.Function
+import java.util.function.Predicate
+import java.util.function.Supplier
+
+private const val SHIFT = "Shift+"
 
 /** The buttons of a slottable tool. [id] is written on items: never rename one. */
 enum class SlotButton(val id: String, val label: String, val sneak: Boolean) {
@@ -29,7 +35,7 @@ enum class SlotButton(val id: String, val label: String, val sneak: Boolean) {
     ;
 
     /** As the tooltips write it. */
-    val glyph: String get() = (if (sneak) "Shift+" else "") + when (this) {
+    val glyph: String get() = (if (sneak) SHIFT else "") + when (this) {
         LEFT, SNEAK_LEFT -> "\uE000"
         RIGHT, SNEAK_RIGHT -> "\uE001"
         F, SNEAK_F -> "F"
@@ -68,14 +74,17 @@ sealed interface Binding {
     companion object {
         const val LONGEST = 200
 
+        @JvmStatic
         fun read(s: String): Binding? = when {
             s == "-" -> Empty
             s.startsWith("a:") -> Action(s.drop(2))
-            s.startsWith("c:") -> command(s.drop(2))
+            // its first slash was taken off before: this one is the command's own, as in //wand
+            s.startsWith("c:") -> command("/" + s.drop(2))
             else -> null
         }
 
         /** What somebody typed, tidied; null when there is no command in it. */
+        @JvmStatic
         fun command(typed: String): Command? = typed.filter { it >= ' ' && it != '§' && it.code != 127 }.trim().removePrefix("/").trim().take(LONGEST).takeIf { it.isNotEmpty() }?.let(::Command)
     }
 }
@@ -89,10 +98,17 @@ class SlotAction @JvmOverloads constructor(
     val name: String,
     val line: String,
     val holds: Boolean = false,
+    may: Predicate<Player> = Predicate { true },
+    run: Function<Player, String?>,
+) {
+    private val allows = may
+    private val does = run
+
     /** Whether they may do this one at all; without it, it isn't in their list either. */
-    val may: (Player) -> Boolean = { true },
-    val run: (Player) -> String?,
-)
+    fun may(p: Player): Boolean = allows.test(p)
+
+    fun run(p: Player): String? = does.apply(p)
+}
 
 /** Where the tool has to be for a passive to work. [id] is written on items: never rename one. */
 enum class Where(val id: String, val label: String) {
@@ -112,7 +128,8 @@ enum class Where(val id: String, val label: String) {
 
     companion object {
         const val OFF_HAND = 40
-        fun of(id: String) = entries.firstOrNull { it.id == id.lowercase() }
+        @JvmStatic
+        fun of(id: String): Where? = entries.firstOrNull { it.id == id.lowercase() }
     }
 }
 
@@ -121,15 +138,23 @@ enum class Where(val id: String, val label: String) {
  * [stopped] get the player and a copy of the tool that set it off; once each, however many tools have it. Every [started] is
  * followed by a [stopped] ([SlotPassives]), also when they switch character, log out or the plugin stops.
  */
-class SlotPassive(
+class SlotPassive @JvmOverloads constructor(
     val id: String,
     val name: String,
     val line: String,
     val where: Where = Where.HELD,
-    val may: (Player) -> Boolean = { true },
-    val started: (Player, ItemStack) -> Unit,
-    val stopped: (Player, ItemStack) -> Unit,
-)
+    may: Predicate<Player> = Predicate { true },
+    started: BiConsumer<Player, ItemStack>,
+    stopped: BiConsumer<Player, ItemStack>,
+) {
+    private val allows = may
+    private val starts = started
+    private val stops = stopped
+
+    fun may(p: Player): Boolean = allows.test(p)
+    fun started(p: Player, item: ItemStack) = starts.accept(p, item)
+    fun stopped(p: Player, item: ItemStack) = stops.accept(p, item)
+}
 
 /** A passive in one of a tool's [Slots.PASSIVES] places. */
 data class SetPassive(val id: String, val where: Where)
@@ -140,18 +165,27 @@ class SlotTool @JvmOverloads constructor(
     val name: String,
     /** Its buttons as it comes. */
     val defaults: Map<SlotButton, Binding>,
-    val isIt: (ItemStack) -> Boolean,
-    val may: (Player) -> Boolean,
-    /** Its tooltip as it comes. */
-    val lore: () -> List<Component> = { emptyList() },
+    isIt: Predicate<ItemStack>,
+    may: Predicate<Player>,
+    lore: Supplier<List<Component>> = Supplier { emptyList() },
     /** Its SneakyItems id. Without one its passives never start. */
     val item: String? = null,
-)
+) {
+    private val known = isIt
+    private val allows = may
+    private val own = lore
+
+    fun isIt(item: ItemStack): Boolean = known.test(item)
+    fun may(p: Player): Boolean = allows.test(p)
+
+    /** Its tooltip as it comes. */
+    fun lore(): List<Component> = own.get()
+}
 
 /** Every slottable tool and action, and what is set on an item. */
 class Slots @JvmOverloads constructor(
     /** An item's SneakyItems id. With it a tool that has one is known by that alone: it is asked for whatever anybody swings. */
-    private val keyOf: ((ItemStack) -> String?)? = null,
+    private val keyOf: Function<ItemStack, String?>? = null,
     /** The buttons its tools have: every one, or [SlotButton.FIVE]. */
     val buttons: List<SlotButton> = SlotButton.entries,
     /** Where to get such a tool, for somebody who holds none: "They are all in /darkvale chest." */
@@ -176,7 +210,7 @@ class Slots @JvmOverloads constructor(
     fun tool(item: ItemStack?): SlotTool? {
         if (tools.isEmpty() || item == null || item.isEmpty) return null
         val read = keyOf ?: return tools.firstOrNull { it.isIt(item) }
-        val id = read(item)
+        val id = read.apply(item)
         return tools.firstOrNull { if (it.item != null) it.item == id else it.isIt(item) }
     }
 
@@ -210,10 +244,12 @@ class Slots @JvmOverloads constructor(
      * Sets a button of [item]; null puts it back as the tool comes. Nothing else of the item changes. A command only ever runs
      * for the account that set it, [by].
      */
+    @JvmOverloads
     fun bind(tool: SlotTool, item: ItemStack, b: SlotButton, to: Binding?, by: UUID? = null) {
         item.editPersistentDataContainer {
             if (to is Binding.Command && by != null) it.set(byKey(b), PersistentDataType.STRING, by.toString()) else it.remove(byKey(b))
-            if (to == null || to == (tool.defaults[b] ?: Binding.Empty)) it.remove(key(b)) else it.set(key(b), PersistentDataType.STRING, to.write())
+            // a command is always written down: another default must never run with their rights
+            if (to == null || to !is Binding.Command && to == (tool.defaults[b] ?: Binding.Empty)) it.remove(key(b)) else it.set(key(b), PersistentDataType.STRING, to.write())
         }
         dress(tool, item)
     }
@@ -244,10 +280,13 @@ class Slots @JvmOverloads constructor(
     /** The buttons only: the passives stay. */
     fun reset(tool: SlotTool, item: ItemStack) = SlotButton.entries.forEach { bind(tool, item, it, null) }
 
-    /** What was set on [from] is set on [to] too. */
+    /** [to] is set as [from] is. Of what was set on [to] nothing stays, nor whose commands those were. */
     fun copy(from: ItemStack, to: ItemStack) {
         val set = KEYS.mapNotNull { k -> from.persistentDataContainer.get(k, PersistentDataType.STRING)?.let { k to it } }
-        if (set.isNotEmpty()) to.editPersistentDataContainer { for ((k, s) in set) it.set(k, PersistentDataType.STRING, s) }
+        to.editPersistentDataContainer { data ->
+            KEYS.forEach(data::remove)
+            for ((k, s) in set) data.set(k, PersistentDataType.STRING, s)
+        }
     }
 
     /**
@@ -260,7 +299,7 @@ class Slots @JvmOverloads constructor(
         val changed = KEYS.any { item.persistentDataContainer.has(it, PersistentDataType.STRING) }
         val want = if (!changed) own else own.take(1 + valueLines(own)) + buttons.mapNotNull { b ->
             val to = binding(tool, item, b)
-            if (to == Binding.Empty) null else Component.text(b.glyph, NamedTextColor.WHITE).append(Component.text(" " + short(words(to)), NamedTextColor.GRAY)).decoration(TextDecoration.ITALIC, false)
+            if (to == Binding.Empty) null else Component.text(if (b.sneak) SHIFT else "", NamedTextColor.YELLOW).append(Component.text(b.glyph.removePrefix(SHIFT), NamedTextColor.WHITE)).append(Component.text(" " + short(words(to)), NamedTextColor.GRAY)).decoration(TextDecoration.ITALIC, false)
         } + (0 until PASSIVES).mapNotNull { passive(item, it) }.map {
             Component.text(it.where.label, TextColor.color(0xFF463C)).append(Component.text(" " + short(passiveName(it)), NamedTextColor.GRAY)).decoration(TextDecoration.ITALIC, false)
         }

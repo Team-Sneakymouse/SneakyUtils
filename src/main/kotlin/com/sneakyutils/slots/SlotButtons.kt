@@ -26,6 +26,9 @@ import org.bukkit.inventory.EquipmentSlot
 import org.bukkit.inventory.ItemStack
 import org.bukkit.plugin.java.JavaPlugin
 import java.util.UUID
+import java.util.function.BiConsumer
+import java.util.function.Function
+import java.util.function.Predicate
 
 /**
  * Hears the buttons of slottable tools and does what is set on them. An empty button stays Minecraft's own (Q drops, Shift + F
@@ -39,13 +42,13 @@ import java.util.UUID
 class SlotButtons @JvmOverloads constructor(
     private val plugin: JavaPlugin,
     private val slots: Slots,
-    private val lookedAt: (Player) -> Player?,
+    private val lookedAt: Function<Player, Player?>,
     /** Whether an action is hitting for them right now: those hits aren't plain ones. */
-    private val hitting: (Player) -> Boolean = { false },
+    private val hitting: Predicate<Player> = Predicate { false },
     /** Whether their hands are tied: then no button does anything. */
-    private val bound: (Player) -> Boolean = { false },
+    private val bound: Predicate<Player> = Predicate { false },
     /** Says a line that starts with a slash, as them. */
-    private val say: (Player, String) -> Unit = Player::chat,
+    private val say: BiConsumer<Player, String> = BiConsumer(Player::chat),
 ) : Listener {
 
     private class Hands {
@@ -70,7 +73,7 @@ class SlotButtons @JvmOverloads constructor(
     /** What [button] does with what [p] holds; null when it is no tool of theirs. */
     private fun set(p: Player, button: SlotButton): Binding? {
         val item = p.inventory.itemInMainHand
-        val tool = slots.tool(item)?.takeIf { it.may(p) && !bound(p) } ?: return null
+        val tool = slots.tool(item)?.takeIf { it.may(p) && !bound.test(p) } ?: return null
         return does(p, tool, item, button)
     }
 
@@ -95,8 +98,8 @@ class SlotButtons @JvmOverloads constructor(
     }
 
     private fun command(p: Player, line: String): String? {
-        val full = if (TARGET !in line) line else line.replace(TARGET, (lookedAt(p) ?: return "Look at somebody first.").name)
-        say(p, "/$full")
+        val full = if (TARGET !in line) line else line.replace(TARGET, (lookedAt.apply(p) ?: return "Look at somebody first.").name)
+        say.accept(p, "/$full")
         return null
     }
 
@@ -121,16 +124,17 @@ class SlotButtons @JvmOverloads constructor(
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     fun onPlainHit(e: EntityDamageByEntityEvent) {
         val p = e.damager as? Player ?: return
-        if (e.entity.hasMetadata("NPC") || hitting(p)) return
+        if (e.entity.hasMetadata("NPC") || hitting.test(p)) return
         if (e.cause != EntityDamageEvent.DamageCause.ENTITY_ATTACK && e.cause != EntityDamageEvent.DamageCause.ENTITY_SWEEP_ATTACK) return
         if ((set(p, SlotButton.LEFT) ?: return) != Binding.Empty) e.isCancelled = true
     }
 
     // ---- right
 
-    @EventHandler(priority = EventPriority.LOWEST)
+    /** A click in the air counts as cancelled, so this one asks for the item instead. */
+    @EventHandler(priority = EventPriority.LOW)
     fun onUse(e: PlayerInteractEvent) {
-        if (!e.action.isRightClick) return
+        if (!e.action.isRightClick || e.useItemInHand() == Event.Result.DENY) return
         hands(e.player).busy = now
         if (right(e.player, e.hand)) {
             e.setUseItemInHand(Event.Result.DENY)
@@ -138,13 +142,13 @@ class SlotButtons @JvmOverloads constructor(
         }
     }
 
-    @EventHandler(priority = EventPriority.LOWEST)
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     fun onUse(e: PlayerInteractEntityEvent) {
         hands(e.player).busy = now
         if (right(e.player, e.hand)) e.isCancelled = true
     }
 
-    @EventHandler(priority = EventPriority.LOWEST)
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     fun onUse(e: PlayerInteractAtEntityEvent) {
         hands(e.player).busy = now
         if (right(e.player, e.hand)) e.isCancelled = true
@@ -172,7 +176,7 @@ class SlotButtons @JvmOverloads constructor(
 
     // ---- F, Q and the middle button
 
-    @EventHandler(priority = EventPriority.LOWEST)
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     fun onSwap(e: PlayerSwapHandItemsEvent) {
         val b = set(e.player, SlotButton.F) ?: return
         if (b == Binding.Empty) return
@@ -183,7 +187,7 @@ class SlotButtons @JvmOverloads constructor(
     @EventHandler(priority = EventPriority.LOWEST)
     fun onWindow(e: InventoryClickEvent) { hands(e.whoClicked as? Player ?: return).window = now }
 
-    @EventHandler(priority = EventPriority.LOWEST)
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     fun onDrop(e: PlayerDropItemEvent) {
         val p = e.player
         val h = hands(p)
@@ -191,18 +195,18 @@ class SlotButtons @JvmOverloads constructor(
         // thrown out of a window, not with the key
         if (h.window == now) return
         val item = e.itemDrop.itemStack
-        val tool = slots.tool(item)?.takeIf { it.may(p) && !bound(p) } ?: return
+        val tool = slots.tool(item)?.takeIf { it.may(p) && !bound.test(p) } ?: return
         val b = does(p, tool, item, SlotButton.Q)
         if (b == Binding.Empty) return
         e.isCancelled = true
         // the tool is back in their hand by then
-        plugin.server.scheduler.runTask(plugin, Runnable { if (p.isOnline && !p.isDead) press(p, b) })
+        plugin.server.scheduler.runTask(plugin, Runnable { if (p.isOnline && !p.isDead && !bound.test(p) && slots.held(p)?.id == tool.id) press(p, b) })
     }
 
-    @EventHandler(priority = EventPriority.LOWEST)
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     fun onPick(e: PlayerPickBlockEvent) = pick(e)
 
-    @EventHandler(priority = EventPriority.LOWEST)
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     fun onPick(e: PlayerPickEntityEvent) = pick(e)
 
     private fun pick(e: PlayerPickItemEvent) {

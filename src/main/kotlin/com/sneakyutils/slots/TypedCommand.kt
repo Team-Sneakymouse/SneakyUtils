@@ -13,17 +13,20 @@ import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.entity.Player
 import org.bukkit.plugin.java.JavaPlugin
 import java.time.Duration
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.function.Consumer
 
 /** The box to type a slot's command in, for a [SlotWindow]. */
-object TypedCommand {
+internal object TypedCommand {
     private val ONCE = ClickCallback.Options.builder().uses(1).lifetime(Duration.ofMinutes(10)).build()
 
-    @JvmStatic
-    fun ask(plugin: JavaPlugin, p: Player, was: String, answer: (String?) -> Unit) {
+    fun ask(plugin: JavaPlugin, p: Player, was: String, answer: Consumer<String?>) {
+        val answered = AtomicBoolean()
         fun button(name: String, read: (io.papermc.paper.dialog.DialogResponseView) -> String?) = ActionButton.builder(Component.text(name)).width(120)
-            .action(DialogAction.customClick({ view, _ ->
+            .action(DialogAction.customClick({ view, who ->
+                if (who !== p && (who as? Player)?.uniqueId != p.uniqueId || !answered.compareAndSet(false, true)) return@customClick
                 val typed = read(view)
-                plugin.server.scheduler.runTask(plugin, Runnable { answer(typed) })
+                plugin.server.scheduler.runTask(plugin, Runnable { answer.accept(typed) })
             }, ONCE)).build()
         val base = DialogBase.builder(Component.text("What does the button say?"))
             .body(listOf(DialogBody.plainMessage(Component.text("It runs as you, with what you are allowed to do. ${SlotButtons.TARGET} is whoever you look at.", NamedTextColor.GRAY))))

@@ -9,6 +9,7 @@ import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
 import org.bukkit.entity.Player
 import org.bukkit.plugin.Plugin
+import java.util.function.Predicate
 
 /**
  * `/slot`: the window that sets the buttons of the slottable tool in hand, whichever plugin's it is ([SlotCommand.join]).
@@ -21,18 +22,19 @@ object SlotCommand {
     const val EMPTY = "empty"
     const val DEFAULT = "default"
 
-    private class Tools(val owner: Plugin, val slots: Slots, val window: SlotWindow, val may: (Player) -> Boolean)
+    private class Tools(val owner: Plugin, val slots: Slots, val window: SlotWindow, val may: Predicate<Player>)
 
     private val sets = ArrayList<Tools>()
 
-    /** From now on `/slot` knows the tools of [slots], for whoever [may]. It forgets them when [owner] is disabled. */
+    /** From now on `/slot` knows the tools of [slots], for whoever [may]. It is one for each plugin: another one takes its place, and it goes when [owner] is disabled. */
     @JvmStatic
-    fun join(owner: Plugin, slots: Slots, window: SlotWindow, may: (Player) -> Boolean) {
-        sets.removeAll { it.slots === slots || !it.owner.isEnabled }
+    fun join(owner: Plugin, slots: Slots, window: SlotWindow, may: Predicate<Player>) {
+        window.may = may
+        sets.removeAll { it.owner === owner || !it.owner.isEnabled }
         sets += Tools(owner, slots, window, may)
     }
 
-    private fun mine(p: Player) = sets.filter { it.owner.isEnabled && it.may(p) }
+    private fun mine(p: Player) = sets.filter { it.owner.isEnabled && it.may.test(p) }
 
     /** The plugin's tools [p] holds one of; of none, the first they may set. */
     private fun at(p: Player): Tools? = mine(p).let { all ->
@@ -107,6 +109,7 @@ object SlotCommand {
     /** Puts passive [what] in [place] (from 1), to work [where] the tool is; null, or why not. */
     @JvmStatic
     fun passive(p: Player, place: Int, what: String, where: String?): String? {
+        if (place !in 1..Slots.PASSIVES) return "The places are 1 to ${Slots.PASSIVES}."
         val slots = (at(p) ?: return NOBODY).slots
         val tool = slots.held(p) ?: return slots.whyNot(p)
         val to = if (what.equals(EMPTY, ignoreCase = true)) null else {

@@ -5,7 +5,6 @@ import io.papermc.paper.datacomponent.DataComponentTypes
 import net.kyori.adventure.key.Key
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.format.NamedTextColor
-import net.kyori.adventure.text.format.TextColor
 import net.kyori.adventure.text.format.TextDecoration
 import org.bukkit.Bukkit
 import org.bukkit.Material
@@ -20,6 +19,8 @@ import org.bukkit.inventory.Inventory
 import org.bukkit.inventory.ItemStack
 import org.bukkit.plugin.java.JavaPlugin
 import java.util.UUID
+import java.util.function.Consumer
+import java.util.function.Predicate
 
 /**
  * The `/slot` window: every button of the tool in hand with what it does now, alone on the left and with Shift on the right; for
@@ -29,9 +30,17 @@ import java.util.UUID
 class SlotWindow @JvmOverloads constructor(
     private val plugin: JavaPlugin,
     private val slots: Slots,
-    /** Lets them type a command, starting from the text given; the answer is null when they went back. */
-    private val type: (Player, String, (String?) -> Unit) -> Unit = { p, was, answer -> TypedCommand.ask(plugin, p, was, answer) },
+    private val type: CommandBox = CommandBox { p, was, answer -> TypedCommand.ask(plugin, p, was, answer) },
 ) : Listener {
+
+    /** Lets them type a command, starting from [was]; the answer is null when they went back. */
+    fun interface CommandBox {
+        fun ask(player: Player, was: String, answer: Consumer<String?>)
+    }
+
+    /** Who may set buttons, asked again at every click ([SlotCommand.join]). */
+    internal var may: Predicate<Player> = Predicate { true }
+    private var stopped = false
 
     /** [button]: the one being set, null on the first page and on those of the passives ([passive]). */
     internal class View(val tool: SlotTool, val button: SlotButton?, val page: Int, val passive: Boolean = false) : DisplayOnlyInventoryHolder {
@@ -97,10 +106,14 @@ class SlotWindow @JvmOverloads constructor(
                 at.forEach { v.does[it] = { pick(p, tool, b, 0) } }
             }
         }
+        val last = if (slots.passives.isEmpty()) "Close" else "Passives"
         t.center(LEFT_X, LAST_ROW, "Reset all", WHITE)
-        t.center(RIGHT_X, LAST_ROW, "Close", WHITE)
+        t.center(RIGHT_X, LAST_ROW, last, WHITE)
         cells(ROWS, false).let { at -> cards += Triple(at, "Reset all", "Every button as it came."); at.forEach { v.does[it] = { change(p, tool) { i -> slots.reset(tool, i) } } } }
-        cells(ROWS, true).let { at -> cards += Triple(at, "Close", ""); at.forEach { v.does[it] = { p.closeInventory() } } }
+        cells(ROWS, true).let { at ->
+            cards += Triple(at, last, "")
+            at.forEach { v.does[it] = { if (slots.passives.isEmpty()) p.closeInventory() else passives(p, tool) } }
+        }
         return show(p, v, t, cards, tell)
     }
 
@@ -124,7 +137,7 @@ class SlotWindow @JvmOverloads constructor(
             card(t, RIGHT_X, n, set.where.label, GOLD)
             cells(n, true).let { at ->
                 cards += Triple(at, set.where.label, "Click: ${set.where.next().label}")
-                at.forEach { v.does[it] = { change(p, tool, ::passives) { i -> slots.setPassive(tool, i, n, set.copy(where = set.where.next())) } } }
+                at.forEach { v.does[it] = { if (slots.passive(set.id)?.may(p) == true) change(p, tool, ::passives) { i -> slots.setPassive(tool, i, n, set.copy(where = set.where.next())) } } }
             }
         }
         t.center(LEFT_X, LAST_ROW, "Buttons", WHITE)
@@ -141,7 +154,7 @@ class SlotWindow @JvmOverloads constructor(
         val t = WindowText(ART).picture(CHOICES)
         t.center(88, 6, "Passive ${n + 1}", PALE)
         val cards = ArrayList<Triple<IntRange, String, String>>()
-        val all = slots.passives.filter { it.may(p) }.map { a -> Choice(a.name, a.line, now?.id == a.id) { put(SetPassive(a.id, now?.takeIf { it.id == a.id }?.where ?: a.where)) } }
+        val all = slots.passives.filter { it.may(p) }.map { a -> Choice(a.name, a.line, now?.id == a.id) { if (a.may(p)) put(SetPassive(a.id, now?.takeIf { it.id == a.id }?.where ?: a.where)) } }
         choices(v, t, cards, all) { pickPassive(p, tool, n, it) }
         t.center(35, LAST_ROW, "Empty", if (now == null) GOLD else WHITE)
         t.center(141, LAST_ROW, "Back", WHITE)
@@ -176,7 +189,7 @@ class SlotWindow @JvmOverloads constructor(
         val t = WindowText(ART).picture(CHOICES)
         t.center(88, 6, b.label, PALE)
         val cards = ArrayList<Triple<IntRange, String, String>>()
-        val all = slots.actions.filter { it.may(p) }.map { a -> Choice(a.name, a.line, now == Binding.Action(a.id)) { set(p, tool, b, Binding.Action(a.id)) } }
+        val all = slots.actions.filter { it.may(p) }.map { a -> Choice(a.name, a.line, now == Binding.Action(a.id)) { if (a.may(p)) set(p, tool, b, Binding.Action(a.id)) } }
         choices(v, t, cards, all) { pick(p, tool, b, it) }
         t.center(35, LAST_ROW, "Empty", if (now == Binding.Empty) GOLD else WHITE)
         t.center(88, LAST_ROW, "Command", if (now is Binding.Command) GOLD else WHITE)
@@ -192,8 +205,11 @@ class SlotWindow @JvmOverloads constructor(
 
     private fun ask(p: Player, tool: SlotTool, b: SlotButton, was: String) {
         p.closeInventory()
-        type(p, was) { typed ->
-            if (!p.isOnline || slots.held(p)?.id != tool.id) return@type
+        val item = p.inventory.itemInMainHand.clone()
+        val at = p.inventory.heldItemSlot
+        type.ask(p, was) { typed ->
+            // the same tool in the same place, and they may still
+            if (stopped || !p.isOnline || !may.test(p) || p.inventory.heldItemSlot != at || p.inventory.itemInMainHand != item || slots.held(p)?.id != tool.id) return@ask
             val line = typed?.let(Binding::command)
             if (line == null) pick(p, tool, b, 0) else set(p, tool, b, line)
         }
@@ -219,7 +235,7 @@ class SlotWindow @JvmOverloads constructor(
         for ((at, name, line) in cards) {
             val item = ItemStack(Material.PAPER).apply { setData(DataComponentTypes.ITEM_MODEL, INVISIBLE) }
             item.editMeta {
-                it.displayName(Component.text(name, TextColor.color(0xFF463C)).decoration(TextDecoration.ITALIC, false))
+                it.displayName(Component.text(name, NamedTextColor.GREEN).decoration(TextDecoration.ITALIC, false))
                 if (line.isNotEmpty()) it.lore(line.chunked(60).map { l -> Component.text(l, NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false) })
             }
             at.forEach { v.view.setItem(it, item) }
@@ -246,7 +262,7 @@ class SlotWindow @JvmOverloads constructor(
         // never close or open a window inside a click
         plugin.server.scheduler.runTask(plugin, Runnable {
             if (!p.isOnline || shown(p) !== v) return@Runnable
-            if (slots.held(p)?.id != v.tool.id) p.closeInventory() else v.does[slot]?.invoke()
+            if (!may.test(p) || slots.held(p)?.id != v.tool.id) p.closeInventory() else v.does[slot]?.invoke()
         })
     }
 
@@ -256,7 +272,10 @@ class SlotWindow @JvmOverloads constructor(
     }
 
     /** Nobody keeps a window open whose plugin is gone. */
-    fun stop() = open.keys.toList().mapNotNull(Bukkit::getPlayer).forEach { it.closeInventory() }
+    fun stop() {
+        stopped = true
+        open.keys.toList().mapNotNull(Bukkit::getPlayer).forEach { it.closeInventory() }
+    }
 
     companion object {
         /** Another listener kept the window shut. */
@@ -281,8 +300,7 @@ class SlotWindow @JvmOverloads constructor(
         private const val DULL = 0x8A6E6A
 
         /** The slots of a card: four columns left or right of the middle one. */
-        @JvmStatic
-        fun cells(row: Int, right: Boolean): IntRange = (row * 9 + if (right) 5 else 0).let { it..it + 3 }
+        internal fun cells(row: Int, right: Boolean): IntRange = (row * 9 + if (right) 5 else 0).let { it..it + 3 }
 
         /** One or two lines that fit a card, cut between words when they can be. */
         internal fun lines(words: String): List<String> {

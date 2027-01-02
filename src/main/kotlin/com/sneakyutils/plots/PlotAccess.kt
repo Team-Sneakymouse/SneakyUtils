@@ -19,7 +19,7 @@ import java.util.logging.Logger
 object PlotAccess {
     /** The plugin that keeps the plots (SneakyPlots). */
     fun interface Source {
-        /** Whether the character [player] is playing owns or is a member of the plot at [at]. False off plots. */
+        /** Whether [player] owns the plot at [at] (the account) or the character they are playing is a member. False off plots. */
         fun hasAccess(player: Player, at: Location): Boolean
     }
 

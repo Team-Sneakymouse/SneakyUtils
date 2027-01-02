@@ -5,6 +5,7 @@ import com.sneakyutils.commands.ReplacedCommands
 import com.sneakyutils.integration.Probe
 import com.sneakyutils.network.NetworkKicks
 import com.sneakyutils.paystubs.PaystubDays
+import com.sneakyutils.punches.Punches
 import com.sneakyutils.secrets.SecretService
 import com.sneakyutils.secrets.Secrets
 import com.sneakyutils.secrets.SecretsCommand
@@ -186,6 +187,7 @@ open class SneakyUtils : JavaPlugin() {
         paystubDays = PaystubDays(this).also { it.start() }
         networkKicks = NetworkKicks(this).also { it.start() }
         server.pluginManager.registerEvents(VirtualTargetsListener(), this)
+        Punches(this).start()
         replacedCommands.start()
         probe.hook()
         logger.info("SneakyUtils enabled.")

@@ -7,10 +7,11 @@ import java.util.logging.Logger
 
 /**
  * Who may tidy up on a plot (Rob, 2027-01-01): everyone with access to a plot, its owner and its members, may pick up
- * what was put down there, whoever put it there. This is the one check plugins with placeable things call, next to
- * their own "is this theirs":
+ * what was put down there, whoever put it there. Plugins with placeable things call this next to their own "is this
+ * theirs", and then still ask SneakyPlots' break rule (`SneakyPlotsApi.attempt`), which this doesn't:
  * ```kotlin
  * if (!PlotAccess.mayPickUp(player, thing.location, placedIt = thing.owner == character, staff = "myplugin.admin")) return
+ * if (!mayRemove(player, thingId, thing.location)) return // SneakyPlots' break rule, see docs/plot-access.md
  * ```
  * Who has access is SneakyPlots' answer, given through the [Source] it registers; without it nobody has access to
  * anything and only the one who placed a thing (and staff) picks it up, as before. Not for things that hold money,
